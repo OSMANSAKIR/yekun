@@ -6,3 +6,99 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+// CHECK constraints, the reference number sequence and the append-only triggers
+// are not expressible in Prisma schema; they live in the SQL migrations.
+
+enum AccountStatus {
+  ACTIVE
+  PASSIVE
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum EntryDirection {
+  DEBIT
+  CREDIT
+}
+
+model Customer {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String    @db.VarChar(150)
+  email      String    @unique @db.VarChar(254)
+  nationalId String    @unique @map("national_id") @db.Char(11)
+  phone      String?   @db.VarChar(20)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  accounts   Account[]
+
+  @@map("customers")
+}
+
+model Account {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountNumber String        @unique @map("account_number") @db.VarChar(34)
+  customerId    String        @map("customer_id") @db.Uuid
+  currency      String        @db.Char(3)
+  balance       Decimal       @default(0) @db.Decimal(19, 4)
+  status        AccountStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  outgoing      Transaction[] @relation("SourceAccount")
+  incoming      Transaction[] @relation("TargetAccount")
+  ledgerEntries LedgerEntry[]
+
+  @@index([customerId])
+  @@map("accounts")
+}
+
+model Transaction {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referenceNo     String            @unique @default(dbgenerated("((('TRX-'::text || to_char(now(), 'YYYYMMDD'::text)) || '-'::text) || lpad((nextval('transaction_reference_seq'::regclass))::text, 8, '0'::text))")) @map("reference_no") @db.VarChar(32)
+  type            TransactionType
+  status          TransactionStatus @default(PENDING)
+  amount          Decimal           @db.Decimal(19, 4)
+  currency        String            @db.Char(3)
+  sourceAccountId String?           @map("source_account_id") @db.Uuid
+  targetAccountId String?           @map("target_account_id") @db.Uuid
+  failureReason   String?           @map("failure_reason") @db.VarChar(64)
+  idempotencyKey  String?           @unique @map("idempotency_key") @db.VarChar(64)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  completedAt     DateTime?         @map("completed_at") @db.Timestamptz(3)
+  sourceAccount   Account?          @relation("SourceAccount", fields: [sourceAccountId], references: [id], onDelete: Restrict)
+  targetAccount   Account?          @relation("TargetAccount", fields: [targetAccountId], references: [id], onDelete: Restrict)
+  ledgerEntries   LedgerEntry[]
+
+  @@index([sourceAccountId, createdAt(sort: Desc)])
+  @@index([targetAccountId, createdAt(sort: Desc)])
+  @@index([createdAt])
+  @@map("transactions")
+}
+
+/// Double-entry movement lines: one per affected account of a successful transaction.
+model LedgerEntry {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  transactionId String         @map("transaction_id") @db.Uuid
+  accountId     String         @map("account_id") @db.Uuid
+  direction     EntryDirection
+  amount        Decimal        @db.Decimal(19, 4)
+  balanceAfter  Decimal        @map("balance_after") @db.Decimal(19, 4)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  transaction   Transaction    @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  account       Account        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, createdAt(sort: Desc)])
+  @@index([transactionId])
+  @@map("ledger_entries")
+}
