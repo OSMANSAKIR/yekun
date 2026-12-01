@@ -16,10 +16,11 @@ export class PaginationQueryDto {
   @Min(1)
   @Max(MAX_PAGE_SIZE)
   size: number = 20;
+}
 
-  get skip(): number {
-    return (this.page - 1) * this.size;
-  }
+/** A plain function rather than a getter: Swagger mapped types (IntersectionType) do not copy accessors. */
+export function pageOffset(query: Pick<PaginationQueryDto, 'page' | 'size'>): number {
+  return (query.page - 1) * query.size;
 }
 
 export interface PageResult<T> {

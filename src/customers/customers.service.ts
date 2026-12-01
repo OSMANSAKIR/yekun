@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Customer } from '@prisma/client';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception';
-import { PageResult, PaginationQueryDto } from '../common/pagination/pagination-query.dto';
+import {
+  pageOffset,
+  PageResult,
+  PaginationQueryDto,
+} from '../common/pagination/pagination-query.dto';
 import { CustomersRepository } from './customers.repository';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -34,6 +38,6 @@ export class CustomersService {
   }
 
   list(query: PaginationQueryDto): Promise<PageResult<Customer>> {
-    return this.customers.findPage(query.skip, query.size);
+    return this.customers.findPage(pageOffset(query), query.size);
   }
 }

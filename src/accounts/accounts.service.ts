@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Account, AccountStatus } from '@prisma/client';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception';
-import { PageResult, PaginationQueryDto } from '../common/pagination/pagination-query.dto';
+import {
+  pageOffset,
+  PageResult,
+  PaginationQueryDto,
+} from '../common/pagination/pagination-query.dto';
 import { CustomersService } from '../customers/customers.service';
 import { generateAccountNumber } from './account-number';
 import { AccountsRepository } from './accounts.repository';
@@ -31,7 +35,7 @@ export class AccountsService {
     query: PaginationQueryDto,
   ): Promise<PageResult<Account>> {
     await this.customersService.assertExists(customerId);
-    return this.accounts.findPageByCustomer(customerId, query.skip, query.size);
+    return this.accounts.findPageByCustomer(customerId, pageOffset(query), query.size);
   }
 
   /** Idempotent: setting the current status again is a no-op. */
