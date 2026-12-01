@@ -1,0 +1,35 @@
+import {
+  AccountStatus,
+  EntryDirection,
+  Prisma,
+  Transaction,
+  TransactionType,
+} from '@prisma/client';
+
+export interface MoneyMovementRequest {
+  type: TransactionType;
+  amount: Prisma.Decimal;
+  sourceAccountId: string | null;
+  targetAccountId: string | null;
+  idempotencyKey?: string;
+}
+
+export interface TransactionResult {
+  transaction: Transaction;
+  /** True when an earlier result was returned for a repeated Idempotency-Key. */
+  replayed: boolean;
+}
+
+/** An account row read with a row lock inside the settlement transaction. */
+export interface LockedAccount {
+  id: string;
+  currency: string;
+  balance: Prisma.Decimal;
+  status: AccountStatus;
+}
+
+/** One side of a money movement: the source is debited, the target is credited. */
+export interface Leg {
+  accountId: string;
+  direction: EntryDirection;
+}

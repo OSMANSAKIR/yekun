@@ -1,0 +1,94 @@
+import { Body, Controller, HttpStatus, Post, Res } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
+import { Prisma } from '@prisma/client';
+import { Response } from 'express';
+import { ErrorResponseDto } from '../common/dto/error-response.dto';
+import { IdempotencyKey } from '../common/idempotency/idempotency-key.decorator';
+import { AccountOperationDto } from './dto/account-operation.dto';
+import { TransactionResponseDto } from './dto/transaction-response.dto';
+import { TransferDto } from './dto/transfer.dto';
+import { TransactionResult } from './transaction.types';
+import { TransactionsService } from './transactions.service';
+
+const REPLAYED_HEADER = 'Idempotent-Replayed';
+
+@ApiTags('transactions')
+@ApiHeader({
+  name: 'Idempotency-Key',
+  required: false,
+  description:
+    'Unique per logical operation (e.g. a UUID). A retry with the same key returns the original result.',
+})
+@ApiCreatedResponse({ type: TransactionResponseDto, description: 'Executed successfully' })
+@ApiOkResponse({ type: TransactionResponseDto, description: `Replayed (${REPLAYED_HEADER}: true)` })
+@ApiBadRequestResponse({ type: ErrorResponseDto, description: 'Validation failed' })
+@ApiNotFoundResponse({ type: ErrorResponseDto, description: 'ACCOUNT_NOT_FOUND' })
+@ApiConflictResponse({ type: ErrorResponseDto, description: 'DUPLICATE_REQUEST_IN_PROGRESS' })
+@ApiUnprocessableEntityResponse({
+  type: ErrorResponseDto,
+  description:
+    'INSUFFICIENT_BALANCE, ACCOUNT_NOT_ACTIVE, CURRENCY_MISMATCH, SAME_ACCOUNT_TRANSFER, IDEMPOTENCY_KEY_REUSED',
+})
+@Controller('transactions')
+export class TransactionsController {
+  constructor(private readonly transactionsService: TransactionsService) {}
+
+  @Post('deposits')
+  async deposit(
+    @Body() dto: AccountOperationDto,
+    @IdempotencyKey() idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<TransactionResponseDto> {
+    const result = await this.transactionsService.deposit({
+      accountId: dto.accountId,
+      amount: new Prisma.Decimal(dto.amount),
+      idempotencyKey,
+    });
+    return this.respond(result, response);
+  }
+
+  @Post('withdrawals')
+  async withdraw(
+    @Body() dto: AccountOperationDto,
+    @IdempotencyKey() idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<TransactionResponseDto> {
+    const result = await this.transactionsService.withdraw({
+      accountId: dto.accountId,
+      amount: new Prisma.Decimal(dto.amount),
+      idempotencyKey,
+    });
+    return this.respond(result, response);
+  }
+
+  @Post('transfers')
+  async transfer(
+    @Body() dto: TransferDto,
+    @IdempotencyKey() idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<TransactionResponseDto> {
+    const result = await this.transactionsService.transfer({
+      sourceAccountId: dto.sourceAccountId,
+      targetAccountId: dto.targetAccountId,
+      amount: new Prisma.Decimal(dto.amount),
+      idempotencyKey,
+    });
+    return this.respond(result, response);
+  }
+
+  private respond(result: TransactionResult, response: Response): TransactionResponseDto {
+    if (result.replayed) {
+      response.status(HttpStatus.OK).setHeader(REPLAYED_HEADER, 'true');
+    }
+    return TransactionResponseDto.from(result.transaction);
+  }
+}
