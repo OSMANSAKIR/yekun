@@ -19,8 +19,9 @@
     "test:cov": "jest --coverage",
     "test:e2e": "jest --config ./test/jest-e2e.json --runInBand",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db execute --file prisma/seed.sql --schema prisma/schema.prisma"
   },
   "jest": {
     "moduleFileExtensions": [
@@ -86,5 +87,8 @@
   "allowScripts": {
     "prisma@6.19.3": true,
     "@prisma/engines@6.19.3": true
+  },
+  "prisma": {
+    "seed": "npm run db:seed"
   }
 }

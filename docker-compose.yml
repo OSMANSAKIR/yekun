@@ -20,6 +20,7 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       # Inside the compose network the database host is the service name, not localhost.
       DATABASE_URL: postgresql://${POSTGRES_USER:-fintech}:${POSTGRES_PASSWORD:-fintech}@postgres:5432/${POSTGRES_DB:-fintech}?schema=public&connection_limit=10
     ports:
