@@ -1,0 +1,55 @@
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { DateRangeQueryDto } from '../common/dto/date-range-query.dto';
+import { ErrorResponseDto } from '../common/dto/error-response.dto';
+import { PeriodicReportQueryDto } from './dto/periodic-report-query.dto';
+import {
+  AccountReportDto,
+  PeriodicReportDto,
+  StatusStatisticsDto,
+  SummaryReportDto,
+} from './dto/report-response.dto';
+import { ReportsService } from './reports.service';
+
+@ApiTags('reports')
+@ApiBadRequestResponse({ type: ErrorResponseDto, description: 'Invalid date range or period' })
+@Controller('reports')
+export class ReportsController {
+  constructor(private readonly reportsService: ReportsService) {}
+
+  @Get('summary')
+  @ApiOkResponse({ type: SummaryReportDto, description: 'Total money in/out per currency' })
+  async summary(@Query() range: DateRangeQueryDto): Promise<SummaryReportDto> {
+    return SummaryReportDto.from(range, await this.reportsService.summary(range));
+  }
+
+  @Get('periodic')
+  @ApiOkResponse({ type: PeriodicReportDto, description: 'Daily, weekly or monthly money flows' })
+  async periodic(@Query() query: PeriodicReportQueryDto): Promise<PeriodicReportDto> {
+    const rows = await this.reportsService.periodic(query.period, query);
+    return PeriodicReportDto.from(query.period, query, rows);
+  }
+
+  @Get('accounts/:accountId')
+  @ApiOkResponse({ type: AccountReportDto, description: 'Financial movements of one account' })
+  @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'ACCOUNT_NOT_FOUND' })
+  async accountMovement(
+    @Param('accountId', ParseUUIDPipe) accountId: string,
+    @Query() range: DateRangeQueryDto,
+  ): Promise<AccountReportDto> {
+    const { account, movement } = await this.reportsService.accountMovement(accountId, range);
+    return AccountReportDto.from(account, range, movement);
+  }
+
+  @Get('status-stats')
+  @ApiOkResponse({ type: StatusStatisticsDto, description: 'Success vs. failure statistics' })
+  async statusStatistics(@Query() range: DateRangeQueryDto): Promise<StatusStatisticsDto> {
+    const { byType, failureReasons } = await this.reportsService.statusStatistics(range);
+    return StatusStatisticsDto.from(range, byType, failureReasons);
+  }
+}

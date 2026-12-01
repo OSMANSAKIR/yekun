@@ -9,6 +9,7 @@ import { EnvironmentVariables, validateEnv } from './config/env.validation';
 import { CustomersModule } from './customers/customers.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ReportsModule } from './reports/reports.module';
 import { TransactionsModule } from './transactions/transactions.module';
 
 @Module({
@@ -27,6 +28,7 @@ import { TransactionsModule } from './transactions/transactions.module';
     CustomersModule,
     AccountsModule,
     TransactionsModule,
+    ReportsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
