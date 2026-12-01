@@ -1,5 +1,6 @@
 import { ArgumentsHost, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { ErrorResponseDto } from '../dto/error-response.dto';
+import { ResourceNotFoundException } from '../exceptions/resource-not-found.exception';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 function createHost() {
@@ -31,6 +32,18 @@ describe('AllExceptionsFilter', () => {
       timestamp: expect.any(String) as string,
       path: '/api/v1/accounts/42',
       correlationId: 'corr-1',
+    });
+  });
+
+  it('uses the specific error code of a domain exception', () => {
+    const { host, sentBody } = createHost();
+
+    filter.catch(new ResourceNotFoundException('Account', '42'), host);
+
+    expect(sentBody()).toMatchObject({
+      statusCode: 404,
+      errorCode: 'ACCOUNT_NOT_FOUND',
+      message: 'Account 42 was not found',
     });
   });
 

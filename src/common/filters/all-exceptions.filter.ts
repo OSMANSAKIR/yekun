@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ErrorResponseDto } from '../dto/error-response.dto';
+import { DomainException } from '../exceptions/domain.exception';
 
 type ErrorDescription = Pick<ErrorResponseDto, 'statusCode' | 'errorCode' | 'message' | 'details'>;
 
@@ -58,7 +59,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     return {
       statusCode,
-      errorCode: HttpStatus[statusCode] ?? 'HTTP_ERROR',
+      errorCode:
+        exception instanceof DomainException
+          ? exception.errorCode
+          : (HttpStatus[statusCode] ?? 'HTTP_ERROR'),
       message: exception.message,
     };
   }
