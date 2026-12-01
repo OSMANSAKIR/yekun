@@ -99,7 +99,11 @@ export class TransactionsRepository {
       FOR NO KEY UPDATE`;
   }
 
-  /** Balance change and its ledger line in one statement, so balance_after is exactly the new balance. */
+  /**
+   * Balance change and its ledger line in one statement, so balance_after is exactly the new balance.
+   * clock_timestamp() (not now(), the transaction start) stamps the moment the money actually moved,
+   * i.e. after the row lock was acquired.
+   */
   private async postLedgerEntry(
     tx: Prisma.TransactionClient,
     transaction: Transaction,
@@ -115,8 +119,9 @@ export class TransactionsRepository {
         WHERE id = ${accountId}::uuid
         RETURNING id, balance
       )
-      INSERT INTO ledger_entries (transaction_id, account_id, direction, amount, balance_after)
-      SELECT ${transaction.id}::uuid, id, ${direction}::"EntryDirection", ${amount}::numeric, balance
+      INSERT INTO ledger_entries (transaction_id, account_id, direction, amount, balance_after, created_at)
+      SELECT ${transaction.id}::uuid, id, ${direction}::"EntryDirection", ${amount}::numeric, balance,
+             clock_timestamp()
       FROM updated`;
   }
 }
