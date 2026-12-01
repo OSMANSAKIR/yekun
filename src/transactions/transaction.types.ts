@@ -33,3 +33,17 @@ export interface Leg {
   accountId: string;
   direction: EntryDirection;
 }
+
+export interface TransactionHistoryFilter {
+  from?: Date;
+  to?: Date;
+  type?: TransactionType;
+  minAmount?: string;
+  maxAmount?: string;
+  sortBy: 'createdAt' | 'amount';
+  sortDirection: Prisma.SortOrder;
+}
+
+export type TransactionWithLedger = Prisma.TransactionGetPayload<{
+  include: { ledgerEntries: true };
+}>;
