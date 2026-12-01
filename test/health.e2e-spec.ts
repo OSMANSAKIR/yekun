@@ -20,6 +20,14 @@ describe('Health & error contract (e2e)', () => {
     expect(res.body).toMatchObject({ status: 'ok', info: { database: { status: 'up' } } });
   });
 
+  it('serves the OpenAPI document for every module', async () => {
+    const res = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+
+    expect(Object.keys((res.body as { paths: object }).paths)).toEqual(
+      expect.arrayContaining(['/api/v1/customers', '/api/v1/accounts/{id}']),
+    );
+  });
+
   it('unknown routes return the standard error body with the caller correlation id', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/v1/does-not-exist')
