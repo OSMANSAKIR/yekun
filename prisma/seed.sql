@@ -2,6 +2,11 @@
 -- Account balances equal the sum of their ledger entries (credits - debits).
 BEGIN;
 
+-- Demo operator: username "demo", password "Demo123!" (scrypt hash, see src/auth/password-hasher.ts)
+INSERT INTO users (username, password_hash) VALUES
+  ('demo', 'scrypt$3fc5576104b54cc4647097b09faef2e8$a92406428af4aaab1c8fcf124aea6574dce64b55203b889f9b971604ad30cfbeede8a0fcd271484da2603f0c3c60e6edb7e01898d89999d7afb61d66bc982ee3')
+ON CONFLICT (username) DO NOTHING;
+
 INSERT INTO customers (id, name, email, national_id, phone) VALUES
   ('11111111-1111-4111-8111-111111111111', 'Ayşe Yılmaz', 'ayse.yilmaz@example.com', '10000000146', '+905551112233'),
   ('22222222-2222-4222-8222-222222222222', 'Mehmet Demir', 'mehmet.demir@example.com', '20000000292', '+905552223344'),

@@ -102,3 +102,13 @@ model LedgerEntry {
   @@index([transactionId])
   @@map("ledger_entries")
 }
+
+/// API operators who can sign in. Passwords are stored as scrypt hashes, never in plain text.
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username     String   @unique @db.VarChar(50)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("users")
+}
