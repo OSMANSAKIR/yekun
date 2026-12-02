@@ -4,6 +4,7 @@ import { useAccount, useChangeAccountStatus, useCustomer } from '../api/hooks';
 import { AccountStatement } from '../components/AccountStatement';
 import { HistoryTable } from '../components/HistoryTable';
 import { PageHeader } from '../components/Layout';
+import { ConfirmDialog } from '../components/Modal';
 import { MoneyMovementForm } from '../components/MoneyMovementForm';
 import { Badge, Button, Card, ErrorAlert, Loading } from '../components/ui';
 import { accountTail, formatMoney } from '../lib/format';
@@ -14,6 +15,7 @@ export function AccountPage() {
   const customer = useCustomer(account?.customerId ?? '');
   const changeStatus = useChangeAccountStatus(accountId);
   const [copied, setCopied] = useState(false);
+  const [confirmingPassive, setConfirmingPassive] = useState(false);
 
   if (isPending) return <Loading />;
   if (error) return <ErrorAlert error={error} />;
@@ -51,13 +53,30 @@ export function AccountPage() {
               <Button
                 variant={active ? 'danger' : 'secondary'}
                 loading={changeStatus.isPending}
-                onClick={() => changeStatus.mutate(active ? 'PASSIVE' : 'ACTIVE')}
+                // Passivating blocks all money movements, so it asks first; re-activating does not.
+                onClick={() => (active ? setConfirmingPassive(true) : changeStatus.mutate('ACTIVE'))}
               >
                 {active ? 'Pasife al' : 'Aktifleştir'}
               </Button>
             </div>
             {changeStatus.error && <div className="mt-3"><ErrorAlert error={changeStatus.error} /></div>}
           </Card>
+          {confirmingPassive && (
+            <ConfirmDialog
+              title="Hesap pasife alınsın mı?"
+              confirmLabel="Pasife al"
+              danger
+              loading={changeStatus.isPending}
+              onConfirm={() => changeStatus.mutate('PASSIVE', { onSettled: () => setConfirmingPassive(false) })}
+              onCancel={() => setConfirmingPassive(false)}
+            >
+              <p>
+                <span className="font-medium text-brand-900">{account.accountNumber}</span> pasif olunca para gönderemez ve alamaz;
+                bu hesaba gelen istekler “Pasif hesap” nedeniyle reddedilip kaydedilir. Bakiye ve geçmiş korunur, hesap istendiğinde
+                yeniden aktifleştirilebilir.
+              </p>
+            </ConfirmDialog>
+          )}
           <AccountStatement account={account} />
           <MoneyMovementForm account={account} />
         </div>
