@@ -7,18 +7,10 @@ import { Card, EmptyState, ErrorAlert, Field, Input, Loading, Segmented } from '
 import { formatMoney, formatPercent } from '../lib/format';
 import { TYPE_LABELS } from '../lib/labels';
 import { PERIODS, periodTitle, type Period } from '../lib/periods';
-
-const toDateInput = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-
-const lastDays = (days: number): DateRange => {
-  const from = new Date();
-  from.setDate(from.getDate() - days);
-  return { from: toDateInput(from), to: toDateInput(new Date()) };
-};
+import { presetRange, toDateInput } from '../lib/ranges';
 
 export function ReportsPage() {
-  const [range, setRange] = useState<DateRange>(() => lastDays(30));
+  const [range, setRange] = useState<DateRange>(() => ({ ...presetRange('last30'), to: toDateInput(new Date()) }));
 
   return (
     <>

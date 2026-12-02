@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useAccount, useChangeAccountStatus, useCustomer } from '../api/hooks';
+import { AccountStatement } from '../components/AccountStatement';
 import { HistoryTable } from '../components/HistoryTable';
 import { PageHeader } from '../components/Layout';
 import { MoneyMovementForm } from '../components/MoneyMovementForm';
@@ -57,6 +58,7 @@ export function AccountPage() {
             </div>
             {changeStatus.error && <div className="mt-3"><ErrorAlert error={changeStatus.error} /></div>}
           </Card>
+          <AccountStatement account={account} />
           <MoneyMovementForm account={account} />
         </div>
         <div className="lg:col-span-2">
