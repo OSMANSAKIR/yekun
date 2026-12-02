@@ -63,7 +63,7 @@ function HistoryRow({ transaction, accountId, onSelect }: { transaction: Account
       <td className="py-2.5 whitespace-nowrap text-stone-600">{formatDateTime(transaction.createdAt)}</td>
       <td className="py-2.5 font-mono text-xs whitespace-nowrap text-stone-500">{transaction.referenceNo}</td>
       <td className="py-2.5 pl-2 whitespace-nowrap">{TYPE_LABELS[transaction.type]}</td>
-      <td className={`py-2.5 text-right font-medium whitespace-nowrap tabular ${failed ? 'text-stone-400 line-through' : incoming ? 'text-brand-600' : 'text-rose-600'}`}>
+      <td className={`py-2.5 pl-3 text-right font-medium whitespace-nowrap tabular ${failed ? 'text-stone-400 line-through' : incoming ? 'text-brand-600' : 'text-rose-600'}`}>
         {incoming ? '+' : '−'}
         {formatMoney(transaction.amount, transaction.currency)}
       </td>
