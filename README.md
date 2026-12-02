@@ -4,7 +4,7 @@ Müşterilerin hesaplarında bakiye tuttuğu, para yatırıp çektiği ve birbir
 Yüksek eşzamanlı kullanımda bile **para kaybolmaz, çift harcanmaz, bakiye eksiye düşmez**; her para hareketi
 benzersiz bir referans numarasıyla değiştirilemez şekilde kayıt altına alınır.
 
-- **Stack:** Node.js 20 · TypeScript (strict) · NestJS 11 · PostgreSQL 16 · Prisma 6
+- **Stack:** Node.js 20 · TypeScript (strict) · NestJS 11 · PostgreSQL 16 · Prisma 6 · arayüz: React 19 + Vite + Tailwind + TanStack Query
 - **Dokümantasyon:** Swagger UI → `http://localhost:3000/api/docs` · Mimari → [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · İstek koleksiyonu → [`docs/api.http`](docs/api.http)
 - **Testler:** 69 unit + 76 e2e (gerçek PostgreSQL), e2e kapsamı %98.9 satır
 
@@ -21,6 +21,7 @@ Uygulama açılırken migration'ları uygular ve demo veriyi yükler (tekrar ça
 
 | Adres | Açıklama |
 |---|---|
+| http://localhost:8080 | **Web arayüzü** (React): genel bakış, para hareketi, müşteriler, raporlar, hesap detayı ve geçmiş |
 | http://localhost:3000/api/docs | Swagger UI (önce login, sonra **Authorize**) |
 | http://localhost:3000/health | Sağlık kontrolü (DB ping) |
 | Kullanıcı / şifre | `demo` / `Demo123!` |
@@ -46,7 +47,13 @@ curl -s -X POST localhost:3000/api/v1/transactions/transfers \
 | Mehmet Demir | `aaaaaaaa-0000-4000-8000-000000000003` | TRY | 7500 | ACTIVE |
 | Elif Kaya | `aaaaaaaa-0000-4000-8000-000000000004` | TRY | 1000 | PASSIVE |
 
-Geçmişte 6 başarılı ve 2 başarısız işlem de vardır, bu yüzden raporlar ilk açılışta boş görünmez.
+Geçmişte 6 başarılı ve 2 başarısız işlem de vardır. Yukarıdaki hesaplar örneklerde kullanıldığı için bakiyeleri sabittir.
+
+Raporların ve grafiklerin dolu görünmesi için seed ayrıca **9 müşteri daha** ekler (toplam 12). Bu müşterilerin 2–4 hesabı vardır;
+bazılarının birden fazla TRY hesabı, bazılarının EUR hesabı bulunur, iki hesap pasiftir. Bu 25 hesapta son ~4 aya yayılmış
+yaklaşık 600 yatırma, çekme ve transfer işlemi üretilir. Üretim `prisma/seed.sql` içinde zaman sırasıyla yapılır; böylece her bakiye
+ledger toplamına, her `balance_after` da o anki bakiyeye eşit olur. Kurala takılan denemeler (yetersiz bakiye, pasif hesap,
+farklı para birimi) API'deki sırayla FAILED olarak kaydedilir. Bu kısım yalnızca bir kez çalışır: geçmiş zaten varsa atlanır.
 
 ## Docker olmadan yerel geliştirme
 
@@ -55,6 +62,8 @@ npm install
 docker compose up -d postgres          # sadece veritabanı
 npx prisma migrate deploy && npm run db:seed
 npm run start:dev                      # http://localhost:3000
+
+cd frontend && npm install && npm run dev   # http://localhost:5173 (/api isteklerini :3000'e proxy'ler)
 ```
 
 ## Testler
@@ -81,6 +90,32 @@ Yük testi (çalışan uygulamaya karşı, bağımlılıksız):
 THROTTLE_LIMIT=1000000 docker compose up -d
 node scripts/load-test.mjs              # TOTAL, CONCURRENCY, ACCOUNTS env ile ayarlanır
 ```
+
+## Web arayüzü (bonus)
+
+`frontend/`: React 19 + Vite + TypeScript + Tailwind + TanStack Query. Docker'da nginx ile servis edilir ve `/api`'yi backend'e
+proxy'ler (aynı origin: CORS gerekmez, backend adresi koda gömülmez).
+
+- **Genel bakış:** her para birimi (TRY, USD, EUR) için giren/çıkan/net tutarlar ve işlem hacmi çizgi grafiği, dönemsel para
+  akışı sütun grafiği (günlük/haftalık/aylık), başarı oranı halka grafiği ve hata nedenleri. Bir noktanın ya da sütunun üzerine
+  gelince (veya grafiği seçip ok tuşlarıyla) o dönemde giren, çıkan ve transfer edilen tutarlar ile işlem sayıları görünür.
+  Raporlar 15 saniyede bir kendiliğinden yenilenir.
+- **Para hareketi:** müşteri ve hesap listeden seçilir (id kopyalamak gerekmez). Transferde hesabın **son gönderdiği alıcılar** son
+  tutarla listelenir; birine tıklamak ödemeyi tekrarlamak için formu doldurur. Liste hesabın kendi geçmişinden çıkarılır, ayrı bir
+  "kayıtlı alıcı" tablosu yoktur.
+- **Müşteriler:** sayfalı liste, yeni müşteri formu; müşteri detayında hesaplar ve hesap açma.
+- **Raporlar:** dört rapor uç noktası seçilen tarih aralığıyla tablo olarak: toplam giren/çıkan, dönemsel rapor, başarı/hata
+  istatistikleri ve seçilen hesabın açılış/kapanış bakiyeli hareket raporu.
+- **Hesap detayı:** bakiye, aktif/pasif geçişi, para hareketi formu, filtrelenebilir ve sıralanabilir geçmiş, satıra tıklayınca çift
+  taraflı ledger kayıtları.
+- **Detaylar:** her para hareketi formu bir `Idempotency-Key` taşır; çift tıklama veya ağ hatası sonrası tekrar gönderim parayı iki
+  kez hareket ettirmez. Tutarlar hiçbir yerde JS `number`'a çevrilmeden gösterilir (`Intl.NumberFormat` string kabul eder;
+  `number` yalnızca grafik geometrisinde kullanılır). API hata kodları Türkçe mesajlara çevrilir. Token varsayılan olarak
+  `sessionStorage`'da tutulur (sekme kapanınca silinir); "Beni hatırla" seçilirse `localStorage`'a yazılır. Her iki durumda da
+  süresi dolunca kullanıcı giriş ekranına döner. Grafikler kütüphanesiz SVG'dir.
+- **Tasarım:** renkler `frontend/src/index.css` içindeki token'larda tanımlıdır. Orman yeşili `#244c3c` ve adaçayı `#526c5b`
+  yapıyı, turuncu `#fa6e06` ekrandaki tek ana eylemi, çelik mavisi `#425e6a` ikincil veri serisini, krem `#dcdcbb` zemini taşır.
+  Arka plandaki tekrar eden desen ve logo, iki hesabı birleştiren "para akışı" motifidir.
 
 ## API özeti
 
@@ -140,6 +175,7 @@ src/
   common/        hata filtresi, domain exception'lar, sayfalama, para ve validasyon yardımcıları
   prisma/        PrismaService, hata sınıflandırma, deadlock retry
   health/        /health
+frontend/        React arayüzü (Vite, nginx ile servis edilir)
 prisma/          schema, migration'lar (CHECK + append-only trigger'lar), seed.sql
 test/            e2e testleri (Testcontainers)
 scripts/         docker başlangıç ve yük testi script'leri
