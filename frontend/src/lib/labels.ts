@@ -42,6 +42,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   INVALID_CREDENTIALS: 'Kullanıcı adı veya şifre hatalı.',
   TOO_MANY_REQUESTS: 'Çok fazla deneme yapıldı, lütfen biraz bekleyin.',
   VALIDATION_ERROR: 'Girilen bilgileri kontrol edin.',
+  REPORT_RANGE_TOO_LARGE: 'Seçilen aralık tek rapora sığmayacak kadar çok dönem içeriyor; aralığı daraltın veya daha uzun dönem seçin.',
   UNAUTHORIZED: 'Oturumunuz sona erdi, lütfen tekrar giriş yapın.',
 };
 

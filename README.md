@@ -139,7 +139,7 @@ Para tutarları **string** olarak alınır ve döner (`"250.75"` → `"250.7500"
 | GET | `/accounts/{id}/transactions` | Hesap geçmişi: `from`, `to`, `type`, `minAmount`, `maxAmount`, `page`, `size`, `sort=createdAt,desc`; her satırda bu hesabın işlem sonrası bakiyesi (`balanceAfter`) |
 | GET | `/transactions` | Tüm sistemin işlemleri: hesap geçmişinin filtreleri + `status`, `currency`, `referenceNo` (tam eşleşme); satırda kaynak/hedef hesap sahibi ve işlemi yapan |
 | GET | `/reports/summary` | Para birimi bazında giren/çıkan para |
-| GET | `/reports/periodic?period=daily\|weekly\|monthly` | Dönemsel rapor |
+| GET | `/reports/periodic?period=daily\|weekly\|monthly&timezone=UTC\|Europe/Istanbul` | Dönemsel rapor; dönemler seçilen saat diliminin takvimine göre, boş dönemler sıfırla (en fazla 366 dönem) |
 | GET | `/reports/accounts/{id}` | Hesap hareket raporu (açılış/kapanış bakiyesi) |
 | GET | `/reports/status-stats` | Başarılı/başarısız istatistikleri |
 | GET | `/reports/reconciliation` | Mutabakat: para birimi bazında hesap bakiyeleri toplamı ile ledger toplamı, fark ve uyuşmayan hesap sayısı |

@@ -4,7 +4,7 @@ import { AccountsService } from '../accounts/accounts.service';
 import { ReportPeriod } from './dto/periodic-report-query.dto';
 import { ReconciliationRow } from './report.types';
 import { ReportsRepository } from './reports.repository';
-import { ReportsService } from './reports.service';
+import { MAX_REPORT_PERIODS, ReportsService } from './reports.service';
 
 const row = (overrides: Partial<ReconciliationRow> = {}): ReconciliationRow => ({
   currency: 'TRY',
@@ -25,6 +25,7 @@ describe('ReportsService', () => {
   beforeEach(() => {
     repository = {
       periodic: jest.fn(),
+      countPeriods: jest.fn(),
       reconciliation: jest.fn(),
     } as unknown as jest.Mocked<ReportsRepository>;
     service = new ReportsService(repository, {} as AccountsService);
@@ -35,12 +36,35 @@ describe('ReportsService', () => {
     logError.mockRestore();
   });
 
-  it('asks the database for the date_trunc unit of the period', async () => {
-    repository.periodic.mockResolvedValue([]);
+  describe('periodic', () => {
+    it('asks the database for the date_trunc unit and time zone of the report', async () => {
+      repository.countPeriods.mockResolvedValue(12);
+      repository.periodic.mockResolvedValue([]);
 
-    await service.periodic(ReportPeriod.Weekly, {});
+      await service.periodic(ReportPeriod.Weekly, {}, 'Europe/Istanbul');
 
-    expect(repository.periodic).toHaveBeenCalledWith('week', {});
+      expect(repository.periodic).toHaveBeenCalledWith({
+        unit: 'week',
+        timezone: 'Europe/Istanbul',
+        range: {},
+      });
+    });
+
+    it('accepts exactly the maximum number of periods', async () => {
+      repository.countPeriods.mockResolvedValue(MAX_REPORT_PERIODS);
+      repository.periodic.mockResolvedValue([]);
+
+      await expect(service.periodic(ReportPeriod.Daily, {}, 'UTC')).resolves.toEqual([]);
+    });
+
+    it('refuses a range with too many periods before generating any series', async () => {
+      repository.countPeriods.mockResolvedValue(MAX_REPORT_PERIODS + 1);
+
+      await expect(service.periodic(ReportPeriod.Daily, {}, 'UTC')).rejects.toMatchObject({
+        errorCode: 'REPORT_RANGE_TOO_LARGE',
+      });
+      expect(repository.periodic).not.toHaveBeenCalled();
+    });
   });
 
   describe('reconciliation', () => {

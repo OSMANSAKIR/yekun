@@ -8,7 +8,7 @@ import { PageHeader } from '../components/Layout';
 import { Badge, Card, EmptyState, ErrorAlert, Loading, Segmented } from '../components/ui';
 import { formatCompactMoney, formatMoney, formatPercent } from '../lib/format';
 import { failureLabel, TYPE_LABELS } from '../lib/labels';
-import { continuousBuckets, PERIODS, periodLabel, periodTitle, type Period } from '../lib/periods';
+import { PERIODS, periodLabel, periodTitle, type Period } from '../lib/periods';
 import { presetRange, type RangePreset } from '../lib/ranges';
 
 const CURRENCY_NAMES: Record<string, string> = { TRY: 'Türk lirası', USD: 'ABD doları', EUR: 'Euro' };
@@ -128,7 +128,7 @@ function CurrencyCards({ flows, period, range, rangeLabel }: { flows: CurrencyFl
   return (
     <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
       {sorted.map((flow) => (
-        <CurrencyCard key={flow.currency} flow={flow} period={period} rangeLabel={rangeLabel} buckets={periodic.data ? continuousBuckets(periodic.data.buckets, period, flow.currency) : null} />
+        <CurrencyCard key={flow.currency} flow={flow} period={period} rangeLabel={rangeLabel} buckets={periodic.data?.buckets.filter((bucket) => bucket.currency === flow.currency) ?? null} />
       ))}
     </div>
   );
@@ -208,7 +208,7 @@ function FlowChart({ period, range }: { period: Period; range: DateRange }) {
   const { data, isPending, error } = usePeriodicReport(period, range);
 
   const currencies = [...new Set(data?.buckets.map((bucket) => bucket.currency) ?? [])].sort(byCurrencyOrder);
-  const buckets = data ? continuousBuckets(data.buckets, period, currency).slice(-12) : [];
+  const buckets = (data?.buckets ?? []).filter((bucket) => bucket.currency === currency).slice(-12);
 
   return (
     <Card
@@ -233,7 +233,7 @@ function FlowChart({ period, range }: { period: Period; range: DateRange }) {
         />
       )}
       <p className="mt-3 text-xs text-stone-500">
-        Seçili aralığın son 12 dönemi, UTC takvimi. Bir sütunun üzerine gelin (ya da grafiği seçip ok tuşlarını kullanın): o dönemde giren, çıkan ve
+        Seçili aralığın son 12 dönemi, İstanbul takvimi (hareketsiz dönemler sıfır görünür). Bir sütunun üzerine gelin (ya da grafiği seçip ok tuşlarını kullanın): o dönemde giren, çıkan ve
         hesaplar arasında transfer edilen tutarlar ile işlem sayıları görünür.
       </p>
     </Card>

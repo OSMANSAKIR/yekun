@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Account } from '@prisma/client';
 import { AccountsService } from '../accounts/accounts.service';
-import { ReportPeriod } from './dto/periodic-report-query.dto';
+import { ReportPeriod, ReportTimezone } from './dto/periodic-report-query.dto';
+import { ReportRangeTooLargeException } from './exceptions/report-range-too-large.exception';
 import {
   AccountMovementRow,
   CurrencyFlowRow,
@@ -13,6 +14,9 @@ import {
   StatusCountsRow,
 } from './report.types';
 import { ReportsRepository } from './reports.repository';
+
+/** About a year of days; the same cap for weeks and months still covers years of history. */
+export const MAX_REPORT_PERIODS = 366;
 
 const PERIOD_UNITS: Record<ReportPeriod, PeriodUnit> = {
   [ReportPeriod.Daily]: 'day',
@@ -34,8 +38,18 @@ export class ReportsService {
     return this.reports.summary(range);
   }
 
-  periodic(period: ReportPeriod, range: ReportRange): Promise<PeriodFlowRow[]> {
-    return this.reports.periodic(PERIOD_UNITS[period], range);
+  /** Periods are counted first, so an oversized request is refused before any series is generated. */
+  async periodic(
+    period: ReportPeriod,
+    range: ReportRange,
+    timezone: ReportTimezone,
+  ): Promise<PeriodFlowRow[]> {
+    const query = { unit: PERIOD_UNITS[period], timezone, range };
+    const periods = await this.reports.countPeriods(query);
+    if (periods > MAX_REPORT_PERIODS) {
+      throw new ReportRangeTooLargeException(periods, MAX_REPORT_PERIODS);
+    }
+    return this.reports.periodic(query);
   }
 
   async accountMovement(

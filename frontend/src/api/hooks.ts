@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { REPORT_TIMEZONE } from '../lib/periods';
 import { apiRequest, toQuery } from './client';
 import type {
   Account,
@@ -109,7 +110,8 @@ export const useSummaryReport = (range: DateRange = {}) =>
 export const usePeriodicReport = (period: PeriodicReport['period'], range: DateRange = {}) =>
   useQuery({
     queryKey: ['reports', 'periodic', period, range],
-    queryFn: () => apiRequest<PeriodicReport>(`/reports/periodic${toQuery({ period, ...rangeQuery(range) })}`),
+    queryFn: () =>
+      apiRequest<PeriodicReport>(`/reports/periodic${toQuery({ period, timezone: REPORT_TIMEZONE, ...rangeQuery(range) })}`),
     refetchInterval: LIVE_REFRESH_MS,
     placeholderData: keepPreviousData,
   });

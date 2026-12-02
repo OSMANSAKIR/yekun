@@ -30,10 +30,17 @@ export class ReportsController {
   }
 
   @Get('periodic')
-  @ApiOkResponse({ type: PeriodicReportDto, description: 'Daily, weekly or monthly money flows' })
+  @ApiOkResponse({
+    type: PeriodicReportDto,
+    description: 'Daily, weekly or monthly money flows; empty periods are returned as zeros',
+  })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description: 'REPORT_RANGE_TOO_LARGE when the range spans more than 366 periods',
+  })
   async periodic(@Query() query: PeriodicReportQueryDto): Promise<PeriodicReportDto> {
-    const rows = await this.reportsService.periodic(query.period, query);
-    return PeriodicReportDto.from(query.period, query, rows);
+    const rows = await this.reportsService.periodic(query.period, query, query.timezone);
+    return PeriodicReportDto.from(query.period, query.timezone, query, rows);
   }
 
   @Get('accounts/:accountId')

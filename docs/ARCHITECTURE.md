@@ -199,6 +199,14 @@ Teknik hatalar `PROCESSING_ERROR` sebebiyle kaydedilir.
   ve işlemi yapan kullanıcıyı taşır. Bu ilişkiler Prisma `include` ile ilişki başına tek, toplu bir sorguyla gelir (N+1 yok).
 - **Raporlar tamamen SQL'de** hesaplanır (`reports.repository.ts`). Tek sorguda birden çok metrik `SUM(...) FILTER (WHERE ...)`
   ile, dönemler `date_trunc` ile çıkarılır. Uygulamaya tek bir işlem satırı yüklenmez.
+- **Dönemsel rapor, saat dilimi ve boş dönemler SQL'de:** `timezone` parametresi (whitelist: `UTC`, `Europe/Istanbul`;
+  varsayılan `UTC`, eski istemciler aynı sonucu alır) ile gruplama `date_trunc(unit, created_at AT TIME ZONE tz)` olarak yapılır.
+  Böylece İstanbul'da gece 02:30'da yapılan işlem UTC'deki önceki güne değil, kendi gününe düşer. Boş dönemler
+  `generate_series` ile üretilip sıfırla döner; para birimi × dönem kombinasyonu eksiksizdir. Aralığın başı verilmezse ilk başarılı
+  işlem, sonu verilmezse `now()` kullanılır. İstemcinin boşluk doldurması gerekmez; her istemcinin (panel, dışa aktarım, başka
+  servis) aynı işi farklı yapma riski de ortadan kalkar. Saat dilimi değeri `AT TIME ZONE`'a parametre olarak gider ve
+  whitelist dışındaki her değer 400 döner. Tek rapordaki dönem sayısı en fazla 366'dır: servis önce dönemleri sayar, fazlaysa
+  seriyi hiç üretmeden `REPORT_RANGE_TOO_LARGE` (400) döner. Böylece "son 20 yıl, günlük" gibi bir istek 7 bin satırlık cevap üretmez.
 - **Giren para = yatırma, çıkan para = çekim.** Transfer sistem içi hareket olduğundan `transferVolume` olarak ayrı raporlanır.
   Her metrik **para birimi bazında** döner.
 - **Hesap raporunun açılış bakiyesi**, `from`'dan önceki ledger hareketlerinin toplamıdır. "Son satırın `balance_after`
@@ -343,7 +351,7 @@ beklenen bedelidir: aynı hesaba yazmalar sıraya girer (doğruluk için bilinç
 | Rate limit sayaçları | Bellekte (instance başına) | Birden fazla instance → Redis storage |
 | Yetkilendirme | Tek rol | Rol (RBAC) ve müşteri-hesap sahiplik kontrolü |
 | DB rolleri | Tek kullanıcı | Uygulama rolü: `transactions`/`ledger_entries` üzerinde yalnızca INSERT ve SELECT; DELETE/TRUNCATE yetkisi yok |
-| Raporlarda saat dilimi | UTC | İş ihtiyacına göre `Europe/Istanbul` parametresi (aşağıda §12) |
+| Raporlarda saat dilimi | `timezone` parametresi; whitelist'te `UTC` ve `Europe/Istanbul` var, panel İstanbul'u gönderir | Başka ülkelerde çalışılırsa whitelist'e eklenir. Bir müşteri tabanının kendi saat dilimi olacaksa değer hesap veya kullanıcı ayarından alınır |
 | Mutabakat maliyeti | Her çağrıda tüm ledger taranır | Büyük hacimde günlük bakiye snapshot'ı + yalnızca o günün satırlarını kontrol eden artımlı mutabakat |
 
 ## 11. 10 kat (ve ötesi) ölçek için plan
@@ -367,11 +375,6 @@ Günde milyonlarca işlem hedefinde, önem sırasına göre:
 
 ## 12. Daha fazla zamanım olsaydı
 
-Kapsam dışında kaldığı veya zamana sığmadığı için yapılmayan, ama sıradaki adım olacak işler:
-
-- **Grafikte boş dönemler:** periodic rapor bugün yalnızca hareket olan dönemleri döndürüyor; panel boşlukları istemcide sıfırla
-  dolduruyor. `generate_series` ile boş dönemleri SQL'de üretmek, her istemcinin aynı işi tekrar yapmasını önler.
-- **Raporlarda saat dilimi:** dönemler UTC takvimine göre gruplanıyor, panelin tarih aralıkları ise yerel gece yarısından başlıyor.
-  Türkiye UTC+3 olduğundan "Bugün" seçildiğinde 00:00–03:00 arası işlemler grafikte bir önceki UTC gününe düşüyor (toplamlar doğru,
-  yalnızca gün etiketi kayıyor). Çözüm, periodic rapora doğrulanmış bir `timezone` parametresi ekleyip
-  `date_trunc(unit, created_at AT TIME ZONE $tz)` ile gruplamak.
+Bu bölümdeki işlerin hepsi (denetim izi, sistem genelindeki işlem listesi ve referans araması, hesap numarasıyla alıcı seçimi ve
+müşteri araması, işlem sonrası bakiye, saat dilimli ve boşluksuz dönemsel rapor) tamamlanıp ilgili bölümlere taşındı. Açık kalan
+kararlar §6'da (`(status, created_at)` index'i ve `pg_trgm`) ve §10'da (ölçek ve işletim) ölçümleriyle birlikte duruyor.

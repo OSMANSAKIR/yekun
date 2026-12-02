@@ -154,29 +154,46 @@ describe('Reports (e2e)', () => {
         ],
       );
 
-    it('groups by month', async () => {
-      expect(await buckets('period=monthly')).toEqual([
+    it('groups by month and returns every currency in every month', async () => {
+      expect(await buckets('period=monthly&to=2026-12-01')).toEqual([
         ['2026-10-01T00:00:00.000Z', 'TRY', '1000.0000', '0.0000'],
+        ['2026-10-01T00:00:00.000Z', 'USD', '0.0000', '0.0000'],
         ['2026-11-01T00:00:00.000Z', 'TRY', '500.0000', '100.0000'],
         ['2026-11-01T00:00:00.000Z', 'USD', '50.0000', '0.0000'],
       ]);
     });
 
     it('groups by ISO week (starting Monday) within a range', async () => {
-      expect(await buckets('period=weekly&from=2026-11-01')).toEqual([
+      expect(await buckets('period=weekly&from=2026-11-02&to=2026-11-16')).toEqual([
         ['2026-11-02T00:00:00.000Z', 'TRY', '500.0000', '0.0000'],
+        ['2026-11-02T00:00:00.000Z', 'USD', '0.0000', '0.0000'],
         ['2026-11-09T00:00:00.000Z', 'TRY', '0.0000', '100.0000'],
         ['2026-11-09T00:00:00.000Z', 'USD', '50.0000', '0.0000'],
       ]);
     });
 
-    it('groups by day and omits empty days', async () => {
-      expect(await buckets('period=daily')).toHaveLength(4);
+    it('fills days without movements with zeros', async () => {
+      expect(await buckets('period=daily&from=2026-11-01&to=2026-11-04')).toEqual([
+        ['2026-11-01T00:00:00.000Z', 'TRY', '0.0000', '0.0000'],
+        ['2026-11-02T00:00:00.000Z', 'TRY', '500.0000', '0.0000'],
+        ['2026-11-03T00:00:00.000Z', 'TRY', '0.0000', '0.0000'],
+      ]);
     });
 
-    it.each(['', 'period=yearly'])('rejects a missing or unknown period (%s)', async (query) => {
-      await authorizedApi(app).get(`/api/v1/reports/periodic?${query}`).expect(400);
+    it('refuses more periods than one report can hold', async () => {
+      const res = await authorizedApi(app)
+        .get('/api/v1/reports/periodic?period=daily&from=2025-01-01&to=2026-12-01')
+        .expect(400);
+
+      expect(res.body).toMatchObject({ errorCode: 'REPORT_RANGE_TOO_LARGE' });
     });
+
+    it.each(['', 'period=yearly', 'period=daily&timezone=Europe/Berlin'])(
+      'rejects a missing or unknown period or time zone (%s)',
+      async (query) => {
+        await authorizedApi(app).get(`/api/v1/reports/periodic?${query}`).expect(400);
+      },
+    );
   });
 
   describe('account movements', () => {
@@ -286,6 +303,59 @@ describe('Reports (e2e)', () => {
           ],
         });
       });
+    });
+  });
+
+  describe('periods in a time zone', () => {
+    beforeAll(async () => {
+      const prisma = app.get(PrismaService);
+      await resetDatabase(prisma);
+      const account = await openAccount(app);
+      const deposit = (amount: string, at: string): Prisma.TransactionCreateManyInput => ({
+        type: 'DEPOSIT',
+        amount,
+        currency: 'TRY',
+        targetAccountId: account,
+        status: 'SUCCESS',
+        createdAt: new Date(at),
+        completedAt: new Date(at),
+      });
+      // 23:30 UTC on the 10th is 02:30 on the 11th in Istanbul (UTC+3).
+      await prisma.transaction.createMany({
+        data: [deposit('100', '2026-11-10T23:30:00Z'), deposit('40', '2026-11-12T12:00:00Z')],
+      });
+    });
+
+    const daily = async (query: string) =>
+      ((await report(`periodic?period=daily&${query}`)).buckets as Record<string, string>[]).map(
+        ({ periodStart, totalIn }) => [periodStart, totalIn],
+      );
+
+    it('puts a late-evening UTC movement on the next Istanbul day, and empty days as zeros', async () => {
+      expect(
+        await daily('timezone=Europe/Istanbul&from=2026-11-09T21:00:00Z&to=2026-11-12T21:00:00Z'),
+      ).toEqual([
+        ['2026-11-09T21:00:00.000Z', '0.0000'],
+        ['2026-11-10T21:00:00.000Z', '100.0000'],
+        ['2026-11-11T21:00:00.000Z', '40.0000'],
+      ]);
+    });
+
+    it('keeps UTC days by default', async () => {
+      expect(await daily('from=2026-11-10&to=2026-11-13')).toEqual([
+        ['2026-11-10T00:00:00.000Z', '100.0000'],
+        ['2026-11-11T00:00:00.000Z', '0.0000'],
+        ['2026-11-12T00:00:00.000Z', '40.0000'],
+      ]);
+    });
+
+    it('starts an open range at the first movement and reports the time zone used', async () => {
+      const body = await report(
+        'periodic?period=daily&timezone=Europe/Istanbul&to=2026-11-12T21:00:00Z',
+      );
+
+      expect(body).toMatchObject({ timezone: 'Europe/Istanbul' });
+      expect((body.buckets as unknown[]).length).toBe(2);
     });
   });
 });

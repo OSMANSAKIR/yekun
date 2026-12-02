@@ -1,4 +1,4 @@
-import type { PeriodBucket, PeriodicReport } from '../api/types';
+import type { PeriodicReport } from '../api/types';
 
 export type Period = PeriodicReport['period'];
 
@@ -8,44 +8,16 @@ export const PERIODS: { value: Period; label: string }[] = [
   { value: 'monthly', label: 'Aylık' },
 ];
 
-function nextStart(time: number, period: Period): number {
-  const date = new Date(time);
-  if (period === 'monthly') date.setUTCMonth(date.getUTCMonth() + 1);
-  else date.setUTCDate(date.getUTCDate() + (period === 'weekly' ? 7 : 1));
-  return date.getTime();
-}
+/**
+ * The calendar the panel asks reports in. The API fills empty periods with zeros, so series arrive
+ * continuous; a period's start is formatted in the same zone it was cut in.
+ */
+export const REPORT_TIMEZONE = 'Europe/Istanbul';
 
-const emptyBucket = (periodStart: string, currency: string): PeriodBucket => ({
-  periodStart,
-  currency,
-  totalIn: '0',
-  totalOut: '0',
-  netFlow: '0',
-  transferVolume: '0',
-  depositCount: 0,
-  withdrawalCount: 0,
-  transferCount: 0,
-});
-
-/** The API returns only periods with activity; a chart needs every period, so the gaps become empty buckets. */
-export function continuousBuckets(buckets: PeriodBucket[], period: Period, currency: string): PeriodBucket[] {
-  const byStart = new Map(
-    buckets.filter((bucket) => bucket.currency === currency).map((bucket) => [new Date(bucket.periodStart).getTime(), bucket]),
-  );
-  if (byStart.size === 0) return [];
-  const starts = [...byStart.keys()];
-  const filled: PeriodBucket[] = [];
-  for (let time = Math.min(...starts); time <= Math.max(...starts); time = nextStart(time, period)) {
-    filled.push(byStart.get(time) ?? emptyBucket(new Date(time).toISOString(), currency));
-  }
-  return filled;
-}
-
-// Buckets are UTC calendar periods, so they are formatted in UTC too.
-const day = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const longDay = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'short', timeZone: 'UTC' });
-const month = new Intl.DateTimeFormat('tr-TR', { month: 'short', year: '2-digit', timeZone: 'UTC' });
-const longMonth = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const day = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: REPORT_TIMEZONE });
+const longDay = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'short', timeZone: REPORT_TIMEZONE });
+const month = new Intl.DateTimeFormat('tr-TR', { month: 'short', year: '2-digit', timeZone: REPORT_TIMEZONE });
+const longMonth = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric', timeZone: REPORT_TIMEZONE });
 
 /** Axis label: "2 Ara" for days and weeks, "Ara 26" for months. */
 export const periodLabel = (periodStart: string, period: Period) =>
@@ -56,7 +28,7 @@ export function periodTitle(periodStart: string, period: Period): string {
   const start = new Date(periodStart);
   if (period === 'daily') return longDay.format(start);
   if (period === 'monthly') return longMonth.format(start);
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 6);
+  // Six days later in absolute time is the week's last day in any zone without DST changes (Istanbul has none).
+  const end = new Date(start.getTime() + 6 * 24 * 60 * 60 * 1000);
   return `${day.format(start)} – ${day.format(end)} haftası`;
 }

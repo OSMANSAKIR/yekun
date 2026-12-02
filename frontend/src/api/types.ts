@@ -115,6 +115,7 @@ export interface SummaryReport {
 
 export interface PeriodicReport {
   period: 'daily' | 'weekly' | 'monthly';
+  timezone: string;
   buckets: (CurrencyFlow & { periodStart: string })[];
 }
 

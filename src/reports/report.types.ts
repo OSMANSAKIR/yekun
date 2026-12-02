@@ -7,6 +7,13 @@ export interface ReportRange {
 
 export type PeriodUnit = 'day' | 'week' | 'month';
 
+export interface PeriodicQuery {
+  unit: PeriodUnit;
+  /** A whitelisted IANA zone; periods are its calendar days, weeks and months. */
+  timezone: string;
+  range: ReportRange;
+}
+
 /** Successful money flows of one currency (optionally within one period). */
 export interface CurrencyFlowRow {
   currency: string;

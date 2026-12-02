@@ -161,7 +161,7 @@ GET {{api}}/reports/summary?from=2026-11-01&to=2027-01-01
 Authorization: Bearer {{token}}
 
 ### Periodic: daily | weekly | monthly
-GET {{api}}/reports/periodic?period=weekly
+GET {{api}}/reports/periodic?period=daily&timezone=Europe/Istanbul&from=2026-11-01&to=2026-12-01
 Authorization: Bearer {{token}}
 
 ### Account movement report

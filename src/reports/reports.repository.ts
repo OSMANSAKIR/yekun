@@ -6,7 +6,7 @@ import {
   CurrencyFlowRow,
   FailureReasonRow,
   PeriodFlowRow,
-  PeriodUnit,
+  PeriodicQuery,
   ReconciliationRow,
   ReportRange,
   StatusCountsRow,
@@ -31,6 +31,18 @@ const inRange = (column: Prisma.Sql, range: ReportRange) => Prisma.sql`
 
 const createdAt = Prisma.sql`created_at`;
 
+/**
+ * First and last period start of a periodic report, as wall-clock times of the report's time zone. An open
+ * start falls back to the first successful transaction, an open end to now; `to` itself is exclusive.
+ */
+const periodBounds = ({ unit, timezone, range }: PeriodicQuery) => Prisma.sql`
+  SELECT date_trunc(${unit}, COALESCE(${range.from ?? null}::timestamptz, MIN(created_at)) AT TIME ZONE ${timezone}) AS first,
+         date_trunc(${unit}, (COALESCE(${range.to ?? null}::timestamptz, now()) - interval '1 microsecond') AT TIME ZONE ${timezone}) AS last
+  FROM transactions
+  WHERE status = 'SUCCESS'`;
+
+const periodStep = (unit: PeriodicQuery['unit']) => Prisma.sql`('1 ' || ${unit})::interval`;
+
 /** A ledger line's effect on its account's balance. */
 const SIGNED_AMOUNT = Prisma.sql`CASE direction WHEN 'CREDIT' THEN amount ELSE -amount END`;
 
@@ -47,14 +59,45 @@ export class ReportsRepository {
       ORDER BY currency`;
   }
 
-  /** Buckets are UTC calendar periods; ISO weeks start on Monday. Empty periods are omitted. */
-  periodic(unit: PeriodUnit, range: ReportRange): Promise<PeriodFlowRow[]> {
+  async countPeriods(query: PeriodicQuery): Promise<number> {
+    const [{ periods }] = await this.prisma.$queryRaw<{ periods: number }[]>`
+      WITH bounds AS (${periodBounds(query)})
+      SELECT count(*)::int AS periods
+      FROM bounds, generate_series(bounds.first, bounds.last, ${periodStep(query.unit)})`;
+    return periods;
+  }
+
+  /**
+   * Every period × currency combination, empty periods included as zeros (generate_series), so clients get
+   * a continuous series. Periods are calendar days, ISO weeks (Monday) or months of the report's time zone;
+   * periodStart is the instant that period begins (e.g. 21:00 UTC for an Istanbul day). Currencies are
+   * those with a successful transaction in the range.
+   */
+  periodic(query: PeriodicQuery): Promise<PeriodFlowRow[]> {
+    const { unit, timezone, range } = query;
     return this.prisma.$queryRaw<PeriodFlowRow[]>`
-      SELECT date_trunc(${unit}, created_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS "periodStart",
-             currency, ${FLOW_METRICS}
-      FROM transactions
-      WHERE status = 'SUCCESS' AND ${inRange(createdAt, range)}
-      GROUP BY 1, 2
+      WITH bounds AS (${periodBounds(query)}),
+      periods AS (
+        SELECT generate_series(bounds.first, bounds.last, ${periodStep(unit)}) AS local_start FROM bounds
+      ),
+      flows AS (
+        SELECT date_trunc(${unit}, created_at AT TIME ZONE ${timezone}) AS local_start, currency, ${FLOW_METRICS}
+        FROM transactions
+        WHERE status = 'SUCCESS' AND ${inRange(createdAt, range)}
+        GROUP BY 1, 2
+      ),
+      currencies AS (SELECT DISTINCT currency FROM flows)
+      SELECT p.local_start AT TIME ZONE ${timezone} AS "periodStart",
+             c.currency,
+             COALESCE(f."totalIn", 0) AS "totalIn",
+             COALESCE(f."totalOut", 0) AS "totalOut",
+             COALESCE(f."transferVolume", 0) AS "transferVolume",
+             COALESCE(f."depositCount", 0) AS "depositCount",
+             COALESCE(f."withdrawalCount", 0) AS "withdrawalCount",
+             COALESCE(f."transferCount", 0) AS "transferCount"
+      FROM periods p
+      CROSS JOIN currencies c
+      LEFT JOIN flows f ON f.local_start = p.local_start AND f.currency = c.currency
       ORDER BY 1, 2`;
   }
 

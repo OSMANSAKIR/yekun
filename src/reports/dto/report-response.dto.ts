@@ -9,7 +9,7 @@ import {
   ReportRange,
   StatusCountsRow,
 } from '../report.types';
-import { ReportPeriod } from './periodic-report-query.dto';
+import { ReportPeriod, ReportTimezone } from './periodic-report-query.dto';
 
 const RATE_DECIMALS = 4;
 
@@ -73,15 +73,19 @@ export class SummaryReportDto extends ReportRangeDto {
 export class PeriodicReportDto extends ReportRangeDto {
   /** @example 'daily' */
   period!: ReportPeriod;
+  /** Calendar the periods follow. @example 'Europe/Istanbul' */
+  timezone!: ReportTimezone;
+  /** Every period of the range for every currency, empty ones as zeros, oldest first. */
   buckets!: PeriodFlowDto[];
 
   static from(
     this: void,
     period: ReportPeriod,
+    timezone: ReportTimezone,
     range: ReportRange,
     rows: PeriodFlowRow[],
   ): PeriodicReportDto {
-    return { ...rangeOf(range), period, buckets: rows.map(PeriodFlowDto.fromPeriod) };
+    return { ...rangeOf(range), period, timezone, buckets: rows.map(PeriodFlowDto.fromPeriod) };
   }
 }
 
