@@ -183,6 +183,10 @@ Teknik hatalar `PROCESSING_ERROR` sebebiyle kaydedilir.
 - **Geçmiş** (`GET /accounts/{id}/transactions`): `source = X OR target = X`. Filtreler: tarih `[from, to)`, tip, tutar
   aralığı (ondalık olarak karşılaştırılır). Sıralama yalnızca whitelist'teki alanlarla (`createdAt`, `amount`) yapılabilir.
   Aynı değere sahip satırlarda `id` ikinci sıralama ölçütüdür (sayfalar kaymaz). `size` en fazla 100.
+- **Sistem genelindeki liste** (`GET /transactions`): hesap geçmişinin filtrelerine durum, para birimi ve referans no (tam
+  eşleşme, unique index) eklenir. Sorgu DTO'su hesap geçmişi DTO'sundan türer, validasyon tekrar yazılmaz. İki uç da aynı
+  `findPage` sorgusunu kullanır; her satır iki tarafın hesap numarası ile sahibinin **yalnızca adını** (TC ve e-posta değil)
+  ve işlemi yapan kullanıcıyı taşır. Bu ilişkiler Prisma `include` ile ilişki başına tek, toplu bir sorguyla gelir (N+1 yok).
 - **Raporlar tamamen SQL'de** hesaplanır (`reports.repository.ts`). Tek sorguda birden çok metrik `SUM(...) FILTER (WHERE ...)`
   ile, dönemler `date_trunc` ile çıkarılır. Uygulamaya tek bir işlem satırı yüklenmez.
 - **Giren para = yatırma, çıkan para = çekim.** Transfer sistem içi hareket olduğundan `transferVolume` olarak ayrı raporlanır.
@@ -220,6 +224,25 @@ veri (`transactions` tablosu 251 MB). Sorgular uygulamanın çalıştırdığı 
 - `transactions(type)` ve `transactions(status)`: Bu kolonlarda sadece 3 farklı değer var, üstelik işlemlerin büyük
   çoğunluğu SUCCESS. Index seçici olmaz; planner kullanmaz ama her insert'in maliyetini artırır.
 - `(status, created_at)`: SUCCESS filtresi satırların %95'ini geçirdiği için `created_at` index'i aynı işi görüyor.
+  Sistem genelindeki işlem listesi (`GET /transactions`) eklendiğinde bu karar, onun en sık sorgusu olan
+  "başarısız işlemler, en yeni önce" için **ölçülerek yeniden verildi** (aşağıda).
+
+**`GET /transactions?status=FAILED` için `(status, created_at)` gerekli mi?** Aynı yöntemle (500 bin işlem, %5'i FAILED) ölçüldü:
+
+| Sorgu | Index yok (bugün) | `(status, created_at DESC, id DESC)` | Kısmi: aynı kolonlar `WHERE status <> 'SUCCESS'` |
+|---|---|---|---|
+| İlk sayfa (`LIMIT 20`, en yeni önce) | `created_at` geriye, 380 satır elenir: **0,21 ms** | Index Only Scan: 0,05 ms | Index Only Scan: 0,36 ms |
+| Aynı filtrenin `count(*)`'u (sayfalama için) | Parallel Seq Scan: **15 ms** | 2,3 ms | 2,3 ms |
+| Son 30 gün + `count(*)` (paneldeki link) | `created_at` aralığı: **5 ms** | 0,3 ms | — |
+| Index boyutu | — | 24 MB | 1,2 MB |
+| **Settle yazma yolu** (pgbench: PENDING ekle + SUCCESS'e güncelle, 8 istemci) | **13.149 tps, %99,9 HOT** | 11.975 tps (−%9), **%0 HOT** | 12.379 tps (−%6), **%0 HOT** |
+
+Karar: **eklenmedi.** Okuma tarafı zaten mevcut `created_at` index'iyle milisaniye altında (ilk sayfa) ve birkaç ms
+(sayım) çalışıyor; bu sorgu operatör ekranından, seyrek gelir. Buna karşılık `status`'u içeren her index (kısmi index'in
+koşulu da dahil) settle'daki `PENDING → SUCCESS` güncellemesinin HOT (heap-only tuple) olmasını engeller: her işlemde
+tablonun tüm index'lerine yeni girdi yazılır. Sistemin en sıcak yolunu, seyrek bir okuma için %6–9 yavaşlatmak doğru takas
+değil. Ne zaman eklenir: başarısız oranı çok düşerse (ilk sayfada elenen satır sayısı artar) veya tablo büyüyüp sayım
+pahalılaşırsa; o zaman 20 kat küçük olan kısmi index tercih edilir. Referans numarası araması unique index'i kullanır (0,02 ms).
 
 **Ölçümde ortaya çıkan iki bulgu (bilerek düzeltilmedi, ölçek planında):**
 
@@ -325,9 +348,6 @@ Kapsam dışında kaldığı veya zamana sığmadığı için yapılmayan, ama s
 - **Hesap numarasıyla hedef seçimi:** `GET /accounts?accountNumber=` uç noktası. Transfer formu UUID yerine IBAN alır ve göndermeden
   önce sahibinin adını, para birimini ve durumunu gösterir. Bugün panel aynı ihtiyacı müşteri → hesap seçicisiyle karşılıyor
   (ilk 100 müşteri yüklenir; daha büyük veride arama ucu gerekir).
-- **Tüm sistemin işlem akışı:** `GET /transactions?status&type&from&to&referenceNo&page&size` ve panelde "İşlemler" sayfası
-  (son başarısız işlemler, referans numarasıyla arama). `transactions(created_at)` index'i kullanılır, `size` üst sınırı (100)
-  uygulanır. Bugün geçmiş yalnızca hesap bazında listeleniyor.
 - **Grafikte boş dönemler:** periodic rapor bugün yalnızca hareket olan dönemleri döndürüyor; panel boşlukları istemcide sıfırla
   dolduruyor. `generate_series` ile boş dönemleri SQL'de üretmek, her istemcinin aynı işi tekrar yapmasını önler.
 - **Geçmiş tablosunda "İşlem sonrası bakiye" sütunu:** ledger'daki `balance_after` değeri geçmiş uç noktasına eklenip

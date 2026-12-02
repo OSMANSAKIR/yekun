@@ -3,6 +3,7 @@ import {
   EntryDirection,
   Prisma,
   Transaction,
+  TransactionStatus,
   TransactionType,
 } from '@prisma/client';
 
@@ -37,6 +38,11 @@ export interface Leg {
 }
 
 export interface TransactionHistoryFilter {
+  /** Restricts to one account's incoming and outgoing transactions. */
+  accountId?: string;
+  status?: TransactionStatus;
+  currency?: string;
+  referenceNo?: string;
   from?: Date;
   to?: Date;
   type?: TransactionType;
@@ -45,6 +51,17 @@ export interface TransactionHistoryFilter {
   sortBy: 'createdAt' | 'amount';
   sortDirection: Prisma.SortOrder;
 }
+
+const PARTY = { select: { id: true, accountNumber: true, customer: { select: { name: true } } } };
+
+/** What a list row needs besides the transaction: both accounts' owners and the operator. */
+export const LIST_INCLUDE = {
+  sourceAccount: PARTY,
+  targetAccount: PARTY,
+  performer: { select: { id: true, username: true } },
+} satisfies Prisma.TransactionInclude;
+
+export type TransactionListItem = Prisma.TransactionGetPayload<{ include: typeof LIST_INCLUDE }>;
 
 export type TransactionWithLedger = Prisma.TransactionGetPayload<{
   include: { ledgerEntries: true; performer: { select: { id: true; username: true } } };

@@ -136,6 +136,7 @@ Para tutarları **string** olarak alınır ve döner (`"250.75"` → `"250.7500"
 | POST | `/transactions/transfers` | İki hesap arası transfer |
 | GET | `/transactions/{id}` | İşlem detayı + ledger satırları |
 | GET | `/accounts/{id}/transactions` | Hesap geçmişi: `from`, `to`, `type`, `minAmount`, `maxAmount`, `page`, `size`, `sort=createdAt,desc` |
+| GET | `/transactions` | Tüm sistemin işlemleri: hesap geçmişinin filtreleri + `status`, `currency`, `referenceNo` (tam eşleşme); satırda kaynak/hedef hesap sahibi ve işlemi yapan |
 | GET | `/reports/summary` | Para birimi bazında giren/çıkan para |
 | GET | `/reports/periodic?period=daily\|weekly\|monthly` | Dönemsel rapor |
 | GET | `/reports/accounts/{id}` | Hesap hareket raporu (açılış/kapanış bakiyesi) |

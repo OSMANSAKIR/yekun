@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 import {
@@ -25,9 +26,15 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { AccessTokenPayload } from '../auth/jwt-auth.guard';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { IdempotencyKey } from '../common/idempotency/idempotency-key.decorator';
+import {
+  ApiPaginatedResponse,
+  PaginatedResponseDto,
+} from '../common/pagination/paginated-response.dto';
 import { AccountOperationDto } from './dto/account-operation.dto';
 import { TransactionDetailResponseDto } from './dto/transaction-detail-response.dto';
+import { TransactionListItemDto } from './dto/transaction-list-item.dto';
 import { TransactionResponseDto } from './dto/transaction-response.dto';
+import { TransactionSearchQueryDto } from './dto/transaction-search-query.dto';
 import { TransferDto } from './dto/transfer.dto';
 import { TransactionHistoryService } from './transaction-history.service';
 import { TransactionResult } from './transaction.types';
@@ -118,6 +125,16 @@ export class TransactionsController {
       performedBy: user.sub,
     });
     return this.respond(result, response);
+  }
+
+  @Get()
+  @ApiPaginatedResponse(TransactionListItemDto)
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'Invalid filter, range or sort' })
+  async search(
+    @Query() query: TransactionSearchQueryDto,
+  ): Promise<PaginatedResponseDto<TransactionListItemDto>> {
+    const page = await this.historyService.search(query);
+    return PaginatedResponseDto.of(page, query, TransactionListItemDto.fromItem);
   }
 
   @Get(':id')

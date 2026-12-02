@@ -1,11 +1,15 @@
 import { ApiError } from '../api/client';
 import type { TransactionStatus, TransactionType } from '../api/types';
 
+export const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP'];
+
 export const TYPE_LABELS: Record<TransactionType, string> = {
   DEPOSIT: 'Para yatırma',
   WITHDRAWAL: 'Para çekme',
   TRANSFER: 'Transfer',
 };
+
+export const STATUS_TONE = { SUCCESS: 'green', FAILED: 'red', PENDING: 'amber' } as const satisfies Record<TransactionStatus, string>;
 
 export const STATUS_LABELS: Record<TransactionStatus, string> = {
   SUCCESS: 'Başarılı',

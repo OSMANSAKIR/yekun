@@ -4,8 +4,7 @@ import { useCustomer, useCustomerAccounts, useOpenAccount } from '../api/hooks';
 import { PageHeader } from '../components/Layout';
 import { Badge, Button, Card, EmptyState, ErrorAlert, Loading, Select } from '../components/ui';
 import { formatMoney } from '../lib/format';
-
-const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP'];
+import { CURRENCIES } from '../lib/labels';
 
 export function CustomerPage() {
   const { customerId = '' } = useParams();

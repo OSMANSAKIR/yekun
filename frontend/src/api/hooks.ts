@@ -15,6 +15,8 @@ import type {
   SummaryReport,
   Transaction,
   TransactionDetail,
+  TransactionListItem,
+  TransactionSearch,
 } from './types';
 
 /** Local midnight of a yyyy-mm-dd date (plus `addDays`) as an ISO instant. */
@@ -74,9 +76,16 @@ export const useHistory = (accountId: string, filters: HistoryFilters) =>
   useQuery({
     queryKey: ['history', accountId, filters],
     queryFn: () =>
-      apiRequest<Page<Transaction>>(
+      apiRequest<Page<TransactionListItem>>(
         `/accounts/${accountId}/transactions${toQuery({ ...filters, ...rangeQuery(filters) })}`,
       ),
+    placeholderData: keepPreviousData,
+  });
+
+export const useTransactions = (search: TransactionSearch) =>
+  useQuery({
+    queryKey: ['transactions', search],
+    queryFn: () => apiRequest<Page<TransactionListItem>>(`/transactions${toQuery({ ...search, ...rangeQuery(search) })}`),
     placeholderData: keepPreviousData,
   });
 
@@ -173,7 +182,7 @@ export function useMoneyMovement() {
     // Failed attempts are recorded too, so history and reports change either way.
     onSettled: () =>
       Promise.all(
-        ['account', 'history', 'customerAccounts', 'reports'].map((key) =>
+        ['account', 'history', 'transactions', 'customerAccounts', 'reports'].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       ),

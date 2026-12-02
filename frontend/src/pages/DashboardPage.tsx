@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { toQuery } from '../api/client';
 import { usePeriodicReport, useReconciliation, useStatusStatistics, useSummaryReport } from '../api/hooks';
 import type { CurrencyFlow, CurrencyReconciliation, DateRange, PeriodBucket } from '../api/types';
 import { BarChart, Donut, LineChart, type Series } from '../components/charts';
@@ -241,7 +243,14 @@ function FlowChart({ period, range }: { period: Period; range: DateRange }) {
 function StatusPanel({ range }: { range: DateRange }) {
   const { data, isPending, error } = useStatusStatistics(range);
   return (
-    <Card title="İşlem başarısı">
+    <Card
+      title="İşlem başarısı"
+      actions={
+        <Link to={`/transactions${toQuery({ status: 'FAILED', from: range.from })}`} className="text-xs font-medium text-brand-700 hover:underline">
+          Başarısız işlemleri gör →
+        </Link>
+      }
+    >
       {isPending ? <Loading /> : error ? <ErrorAlert error={error} /> : (
         <div className="space-y-5">
           <div className="flex items-center gap-5">

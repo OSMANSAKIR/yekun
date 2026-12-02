@@ -12,6 +12,7 @@ import { CustomersPage } from './pages/CustomersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { TransactionsPage } from './pages/TransactionsPage';
 import { TransferPage } from './pages/TransferPage';
 
 const queryClient = new QueryClient({
@@ -39,6 +40,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route index element={<DashboardPage />} />
                 <Route path="transfer" element={<TransferPage />} />
                 <Route path="reports" element={<ReportsPage />} />
+                <Route path="transactions" element={<TransactionsPage />} />
                 <Route path="customers" element={<CustomersPage />} />
                 <Route path="customers/:customerId" element={<CustomerPage />} />
                 <Route path="accounts/:accountId" element={<AccountPage />} />

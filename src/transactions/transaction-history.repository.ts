@@ -1,25 +1,36 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, Transaction } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PageResult } from '../common/pagination/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
-import { TransactionHistoryFilter, TransactionWithLedger } from './transaction.types';
+import {
+  LIST_INCLUDE,
+  TransactionHistoryFilter,
+  TransactionListItem,
+  TransactionWithLedger,
+} from './transaction.types';
 
 @Injectable()
 export class TransactionHistoryRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Incoming and outgoing transactions of an account (failed attempts included). The OR is served by
-   * the (source_account_id, created_at) and (target_account_id, created_at) indexes via a BitmapOr.
+   * One page of transactions, failed attempts included. With an accountId the OR is served by the
+   * (source_account_id, created_at) and (target_account_id, created_at) indexes via a BitmapOr; without
+   * one, by the created_at index (and the unique index for a reference number). The account owners and
+   * the operator come from LIST_INCLUDE: Prisma loads them with one batched query per relation, not per row.
    */
-  async findPageForAccount(
-    accountId: string,
+  async findPage(
     filter: TransactionHistoryFilter,
     skip: number,
     take: number,
-  ): Promise<PageResult<Transaction>> {
+  ): Promise<PageResult<TransactionListItem>> {
     const where: Prisma.TransactionWhereInput = {
-      OR: [{ sourceAccountId: accountId }, { targetAccountId: accountId }],
+      ...(filter.accountId && {
+        OR: [{ sourceAccountId: filter.accountId }, { targetAccountId: filter.accountId }],
+      }),
+      status: filter.status,
+      currency: filter.currency,
+      referenceNo: filter.referenceNo,
       type: filter.type,
       createdAt: { gte: filter.from, lt: filter.to },
       amount: { gte: filter.minAmount, lte: filter.maxAmount },
@@ -31,6 +42,7 @@ export class TransactionHistoryRepository {
         take,
         // id as tie-breaker keeps pages stable when many rows share the same sort value
         orderBy: [{ [filter.sortBy]: filter.sortDirection }, { id: filter.sortDirection }],
+        include: LIST_INCLUDE,
       }),
       this.prisma.transaction.count({ where }),
     ]);

@@ -2,6 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { AccountsService } from '../accounts/accounts.service';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception';
 import { TransactionHistoryQueryDto } from './dto/transaction-history-query.dto';
+import { TransactionSearchQueryDto } from './dto/transaction-search-query.dto';
 import { TransactionHistoryRepository } from './transaction-history.repository';
 import { TransactionHistoryService } from './transaction-history.service';
 
@@ -14,7 +15,7 @@ describe('TransactionHistoryService', () => {
 
   beforeEach(() => {
     repository = {
-      findPageForAccount: jest.fn().mockResolvedValue({ items: [], totalItems: 0 }),
+      findPage: jest.fn().mockResolvedValue({ items: [], totalItems: 0 }),
       findByIdWithLedger: jest.fn(),
     } as unknown as jest.Mocked<TransactionHistoryRepository>;
     accountsService = { getById: jest.fn() } as unknown as jest.Mocked<AccountsService>;
@@ -32,9 +33,9 @@ describe('TransactionHistoryService', () => {
 
     await service.listForAccount(ACCOUNT, query);
 
-    expect(repository.findPageForAccount).toHaveBeenCalledWith(
-      ACCOUNT,
+    expect(repository.findPage).toHaveBeenCalledWith(
       expect.objectContaining({
+        accountId: ACCOUNT,
         type: 'DEPOSIT',
         minAmount: '5',
         sortBy: 'amount',
@@ -51,7 +52,26 @@ describe('TransactionHistoryService', () => {
     await expect(
       service.listForAccount(ACCOUNT, new TransactionHistoryQueryDto()),
     ).rejects.toMatchObject({ errorCode: 'ACCOUNT_NOT_FOUND' });
-    expect(repository.findPageForAccount).not.toHaveBeenCalled();
+    expect(repository.findPage).not.toHaveBeenCalled();
+  });
+
+  it('searches the whole system with the extra status, currency and reference filters', async () => {
+    const query = plainToInstance(TransactionSearchQueryDto, {
+      status: 'FAILED',
+      currency: 'EUR',
+      referenceNo: 'TRX-20261202-00000042',
+    });
+
+    await service.search(query);
+
+    const [filter] = repository.findPage.mock.calls[0];
+    expect(filter).toMatchObject({
+      status: 'FAILED',
+      currency: 'EUR',
+      referenceNo: 'TRX-20261202-00000042',
+      sortBy: 'createdAt',
+    });
+    expect(filter.accountId).toBeUndefined();
   });
 
   it('throws TRANSACTION_NOT_FOUND for an unknown id', async () => {

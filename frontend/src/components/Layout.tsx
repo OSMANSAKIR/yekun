@@ -13,6 +13,7 @@ const icon = (path: string) => (
 const NAV = [
   { to: '/', label: 'Genel bakış', end: true, icon: icon('M4 13h4v7H4zM10 4h4v16h-4zM16 9h4v11h-4z') },
   { to: '/transfer', label: 'Para hareketi', end: false, icon: icon('M4 8h13l-3-3M20 16H7l3 3') },
+  { to: '/transactions', label: 'İşlemler', end: false, icon: icon('M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01') },
   { to: '/customers', label: 'Müşteriler', end: false, icon: icon('M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6') },
   { to: '/reports', label: 'Raporlar', end: false, icon: icon('M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6') },
 ];

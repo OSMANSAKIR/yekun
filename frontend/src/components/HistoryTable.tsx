@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useHistory } from '../api/hooks';
-import type { Account, HistoryFilters, Transaction, TransactionType } from '../api/types';
+import type { Account, HistoryFilters, Transaction } from '../api/types';
 import { formatDateTime, formatMoney } from '../lib/format';
-import { failureLabel, STATUS_LABELS, TYPE_LABELS } from '../lib/labels';
-import { Badge, Card, EmptyState, ErrorAlert, Field, Input, Loading, Pagination, Select } from './ui';
+import { failureLabel, STATUS_LABELS, STATUS_TONE, TYPE_LABELS } from '../lib/labels';
+import { HistoryFilterFields, type SetHistoryFilter } from './HistoryFilterFields';
+import { Badge, Card, EmptyState, ErrorAlert, Loading, Pagination } from './ui';
 import { TransactionDetailModal } from './TransactionDetailModal';
 
 const INITIAL: HistoryFilters = { sort: 'createdAt,desc', page: 1, size: 10, type: '' };
-const STATUS_TONE = { SUCCESS: 'green', FAILED: 'red', PENDING: 'amber' } as const;
 
 export function HistoryTable({ account }: { account: Account }) {
   const [filters, setFilters] = useState<HistoryFilters>(INITIAL);
@@ -15,30 +15,13 @@ export function HistoryTable({ account }: { account: Account }) {
   const { data, isPending, isFetching, error } = useHistory(account.id, filters);
 
   // Any filter change goes back to the first page.
-  const setFilter = <K extends keyof HistoryFilters>(key: K, value: HistoryFilters[K]) =>
+  const setFilter: SetHistoryFilter = (key, value) =>
     setFilters((current) => ({ ...current, [key]: value, page: key === 'page' ? (value as number) : 1 }));
 
   return (
     <Card title="İşlem geçmişi" actions={isFetching && !isPending ? <span className="text-xs text-stone-400">Güncelleniyor…</span> : undefined}>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <Field label="Başlangıç"><Input type="date" value={filters.from ?? ''} onChange={(e) => setFilter('from', e.target.value)} /></Field>
-        <Field label="Bitiş (dahil)"><Input type="date" value={filters.to ?? ''} onChange={(e) => setFilter('to', e.target.value)} /></Field>
-        <Field label="Tip">
-          <Select value={filters.type} onChange={(e) => setFilter('type', e.target.value as TransactionType | '')}>
-            <option value="">Tümü</option>
-            {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </Select>
-        </Field>
-        <Field label="Min tutar"><Input inputMode="decimal" value={filters.minAmount ?? ''} onChange={(e) => setFilter('minAmount', e.target.value.replace(',', '.'))} /></Field>
-        <Field label="Max tutar"><Input inputMode="decimal" value={filters.maxAmount ?? ''} onChange={(e) => setFilter('maxAmount', e.target.value.replace(',', '.'))} /></Field>
-        <Field label="Sıralama">
-          <Select value={filters.sort} onChange={(e) => setFilter('sort', e.target.value)}>
-            <option value="createdAt,desc">En yeni</option>
-            <option value="createdAt,asc">En eski</option>
-            <option value="amount,desc">Tutar (azalan)</option>
-            <option value="amount,asc">Tutar (artan)</option>
-          </Select>
-        </Field>
+        <HistoryFilterFields filters={filters} setFilter={setFilter} />
       </div>
 
       {isPending ? <Loading /> : error ? <ErrorAlert error={error} /> : data.items.length === 0 ? (

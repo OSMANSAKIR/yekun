@@ -44,6 +44,19 @@ export interface Transaction {
   completedAt: string | null;
 }
 
+export interface AccountParty {
+  id: string;
+  accountNumber: string;
+  customerName: string;
+}
+
+/** A transaction as lists show it: with both parties and the operator. */
+export interface TransactionListItem extends Transaction {
+  source: AccountParty | null;
+  target: AccountParty | null;
+  performedBy: UserSummary | null;
+}
+
 export interface LedgerEntry {
   accountId: string;
   direction: 'DEBIT' | 'CREDIT';
@@ -131,6 +144,13 @@ export interface HistoryFilters {
   sort: string;
   page: number;
   size: number;
+}
+
+/** The system-wide search adds status, currency and an exact reference number. */
+export interface TransactionSearch extends HistoryFilters {
+  status?: TransactionStatus | '';
+  currency?: string;
+  referenceNo?: string;
 }
 
 export interface CurrencyReconciliation {

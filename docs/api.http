@@ -138,6 +138,14 @@ Content-Type: application/json
 GET {{api}}/accounts/{{ayseTry}}/transactions?from=2026-01-01&to=2027-01-01&type=TRANSFER&minAmount=1&maxAmount=10000&sort=amount,desc&page=1&size=20
 Authorization: Bearer {{token}}
 
+### System-wide list: failed transfers in TRY, newest first
+GET {{api}}/transactions?status=FAILED&type=TRANSFER&currency=TRY&from=2026-11-01&sort=createdAt,desc&page=1&size=20
+Authorization: Bearer {{token}}
+
+### Find a transaction by its reference number (exact match)
+GET {{api}}/transactions?referenceNo={{transfer.response.body.referenceNo}}
+Authorization: Bearer {{token}}
+
 # ---------------------------------------------------------------- reports
 
 ### Summary: money in / out per currency
