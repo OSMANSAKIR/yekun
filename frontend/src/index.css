@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens: the UI's style guide in one place.
+ *   brand  (forest #244c3c, sage #526c5b) structure, primary actions, incoming money
+ *   signal (orange #fa6e06)               the single accent: main call to action, focus, outgoing money
+ *   steel  (#425e6a)                      secondary data series (transfers)
+ *   cream  (#dcdcbb)                      page background and quiet surfaces
+ *   stone                                 neutral text; rose and amber are reserved for errors and pending states
+ * Orange never carries small text on a light surface (contrast below 4.5:1); text on orange is brand-950.
+ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-brand-50: #eef3ee;
+  --color-brand-100: #dbe5dc;
+  --color-brand-200: #b9cbbd;
+  --color-brand-300: #93ad99;
+  --color-brand-400: #6f8c77;
+  --color-brand-500: #526c5b;
+  --color-brand-600: #3a5d4b;
+  --color-brand-700: #244c3c;
+  --color-brand-800: #1c3d30;
+  --color-brand-900: #152f25;
+  --color-brand-950: #10231a;
+
+  --color-signal-50: #fff4eb;
+  --color-signal-100: #ffe4cc;
+  --color-signal-400: #ff8a33;
+  --color-signal-500: #fa6e06;
+  --color-signal-600: #d95a00;
+  --color-signal-700: #b04900;
+
+  --color-steel-100: #dfe7ea;
+  --color-steel-500: #425e6a;
+  --color-steel-700: #2f4550;
+
+  --color-cream-50: #f7f7ee;
+  --color-cream-100: #efefdc;
+  --color-cream-200: #dcdcbb;
+  --color-cream-300: #c8c89c;
+}
+
+/* Repeating "money flow" motif: two accounts joined by a transfer curve. */
+.bg-flow {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23526c5b' stroke-opacity='.18' stroke-width='1.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='14' r='2.6'/%3E%3Ccircle cx='52' cy='50' r='2.6'/%3E%3Cpath d='M15 15c16 0 14 34 34 34'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.bg-flow-dark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='%23dcdcbb' stroke-opacity='.12' stroke-width='1.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='14' r='2.6'/%3E%3Ccircle cx='52' cy='50' r='2.6'/%3E%3Cpath d='M15 15c16 0 14 34 34 34'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Money columns line up digit by digit. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

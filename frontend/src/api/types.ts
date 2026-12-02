@@ -1,0 +1,119 @@
+export type AccountStatus = 'ACTIVE' | 'PASSIVE';
+export type TransactionType = 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER';
+export type TransactionStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
+
+export interface Page<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  email: string;
+  nationalId: string;
+  phone: string | null;
+  createdAt: string;
+}
+
+export interface Account {
+  id: string;
+  accountNumber: string;
+  customerId: string;
+  currency: string;
+  /** Decimal string, e.g. "7500.0000" — never parsed into a JS number. */
+  balance: string;
+  status: AccountStatus;
+  createdAt: string;
+}
+
+export interface Transaction {
+  id: string;
+  referenceNo: string;
+  type: TransactionType;
+  status: TransactionStatus;
+  amount: string;
+  currency: string;
+  sourceAccountId: string | null;
+  targetAccountId: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+export interface LedgerEntry {
+  accountId: string;
+  direction: 'DEBIT' | 'CREDIT';
+  amount: string;
+  balanceAfter: string;
+}
+
+export interface TransactionDetail extends Transaction {
+  ledgerEntries: LedgerEntry[];
+}
+
+export interface CurrencyFlow {
+  currency: string;
+  totalIn: string;
+  totalOut: string;
+  netFlow: string;
+  transferVolume: string;
+  depositCount: number;
+  withdrawalCount: number;
+  transferCount: number;
+}
+
+export interface SummaryReport {
+  currencies: CurrencyFlow[];
+}
+
+export interface PeriodicReport {
+  period: 'daily' | 'weekly' | 'monthly';
+  buckets: (CurrencyFlow & { periodStart: string })[];
+}
+
+export type PeriodBucket = PeriodicReport['buckets'][number];
+
+/** yyyy-mm-dd dates picked in the UI; `to` is inclusive. */
+export interface DateRange {
+  from?: string;
+  to?: string;
+}
+
+export interface AccountReport {
+  accountId: string;
+  currency: string;
+  from: string | null;
+  to: string | null;
+  openingBalance: string;
+  closingBalance: string;
+  totalIn: string;
+  totalOut: string;
+  creditCount: number;
+  debitCount: number;
+}
+
+export interface StatusStatistics {
+  total: number;
+  success: number;
+  failed: number;
+  pending: number;
+  successRate: number | null;
+  failureRate: number | null;
+  byType: { type: TransactionType; success: number; failed: number; pending: number }[];
+  failureReasons: { failureReason: string; count: number }[];
+}
+
+export interface HistoryFilters {
+  from?: string;
+  to?: string;
+  type?: TransactionType | '';
+  minAmount?: string;
+  maxAmount?: string;
+  sort: string;
+  page: number;
+  size: number;
+}

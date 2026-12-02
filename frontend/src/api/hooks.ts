@@ -1,0 +1,165 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiRequest, toQuery } from './client';
+import type {
+  Account,
+  AccountReport,
+  AccountStatus,
+  Customer,
+  DateRange,
+  HistoryFilters,
+  Page,
+  PeriodicReport,
+  StatusStatistics,
+  SummaryReport,
+  Transaction,
+  TransactionDetail,
+} from './types';
+
+/** Local midnight of a yyyy-mm-dd date (plus `addDays`) as an ISO instant. */
+const startOfDay = (date: string, addDays: number) => {
+  const day = new Date(`${date}T00:00:00`);
+  day.setDate(day.getDate() + addDays);
+  return day.toISOString();
+};
+
+const rangeQuery = ({ from, to }: DateRange) => ({
+  from: from ? startOfDay(from, 0) : undefined,
+  // The API's `to` is exclusive; the picked end date should be included, so send the next midnight.
+  to: to ? startOfDay(to, 1) : undefined,
+});
+
+/** Reports refresh on their own while visible, so the dashboard follows new money movements. */
+const LIVE_REFRESH_MS = 15_000;
+
+export const useCustomers = (page: number) =>
+  useQuery({
+    queryKey: ['customers', page],
+    queryFn: () => apiRequest<Page<Customer>>(`/customers${toQuery({ page, size: 10 })}`),
+    placeholderData: keepPreviousData,
+  });
+
+// shortcut: pickers load the first 100 customers (the API's page cap); a name search endpoint would be needed beyond that.
+export const useAllCustomers = () =>
+  useQuery({
+    queryKey: ['customers', 'all'],
+    queryFn: () => apiRequest<Page<Customer>>(`/customers${toQuery({ page: 1, size: 100 })}`),
+  });
+
+export const useCustomer = (id: string) =>
+  useQuery({
+    queryKey: ['customer', id],
+    queryFn: () => apiRequest<Customer>(`/customers/${id}`),
+    enabled: id !== '',
+  });
+
+export const useCustomerAccounts = (customerId: string) =>
+  useQuery({
+    queryKey: ['customerAccounts', customerId],
+    queryFn: () => apiRequest<Page<Account>>(`/customers/${customerId}/accounts?size=100`),
+    enabled: customerId !== '',
+  });
+
+export const useAccount = (id: string) =>
+  useQuery({ queryKey: ['account', id], queryFn: () => apiRequest<Account>(`/accounts/${id}`), enabled: id !== '' });
+
+export const useHistory = (accountId: string, filters: HistoryFilters) =>
+  useQuery({
+    queryKey: ['history', accountId, filters],
+    queryFn: () =>
+      apiRequest<Page<Transaction>>(
+        `/accounts/${accountId}/transactions${toQuery({ ...filters, ...rangeQuery(filters) })}`,
+      ),
+    placeholderData: keepPreviousData,
+  });
+
+export const useTransaction = (id: string | null) =>
+  useQuery({
+    queryKey: ['transaction', id],
+    queryFn: () => apiRequest<TransactionDetail>(`/transactions/${id}`),
+    enabled: id !== null,
+  });
+
+export const useSummaryReport = (range: DateRange = {}) =>
+  useQuery({
+    queryKey: ['reports', 'summary', range],
+    queryFn: () => apiRequest<SummaryReport>(`/reports/summary${toQuery(rangeQuery(range))}`),
+    refetchInterval: LIVE_REFRESH_MS,
+  });
+
+export const usePeriodicReport = (period: PeriodicReport['period'], range: DateRange = {}) =>
+  useQuery({
+    queryKey: ['reports', 'periodic', period, range],
+    queryFn: () => apiRequest<PeriodicReport>(`/reports/periodic${toQuery({ period, ...rangeQuery(range) })}`),
+    refetchInterval: LIVE_REFRESH_MS,
+    placeholderData: keepPreviousData,
+  });
+
+export const useStatusStatistics = (range: DateRange = {}) =>
+  useQuery({
+    queryKey: ['reports', 'status', range],
+    queryFn: () => apiRequest<StatusStatistics>(`/reports/status-stats${toQuery(rangeQuery(range))}`),
+    refetchInterval: LIVE_REFRESH_MS,
+  });
+
+export const useAccountReport = (accountId: string, range: DateRange) =>
+  useQuery({
+    queryKey: ['reports', 'account', accountId, range],
+    queryFn: () => apiRequest<AccountReport>(`/reports/accounts/${accountId}${toQuery(rangeQuery(range))}`),
+    enabled: accountId !== '',
+  });
+
+export function useCreateCustomer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; email: string; nationalId: string; phone?: string }) =>
+      apiRequest<Customer>('/customers', { method: 'POST', body }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['customers'] }),
+  });
+}
+
+export function useOpenAccount(customerId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (currency: string) =>
+      apiRequest<Account>(`/customers/${customerId}/accounts`, { method: 'POST', body: { currency } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['customerAccounts', customerId] }),
+  });
+}
+
+export function useChangeAccountStatus(accountId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (status: AccountStatus) =>
+      apiRequest<Account>(`/accounts/${accountId}/status`, { method: 'PATCH', body: { status } }),
+    onSuccess: (account) => {
+      queryClient.setQueryData(['account', accountId], account);
+      void queryClient.invalidateQueries({ queryKey: ['customerAccounts', account.customerId] });
+    },
+  });
+}
+
+export type MoneyMovement =
+  | { kind: 'deposits' | 'withdrawals'; accountId: string; amount: string }
+  | { kind: 'transfers'; sourceAccountId: string; targetAccountId: string; amount: string };
+
+/** Every money movement carries an Idempotency-Key, so a retried submit can never move money twice. */
+export function useMoneyMovement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ movement, idempotencyKey }: { movement: MoneyMovement; idempotencyKey: string }) => {
+      const { kind, ...body } = movement;
+      return apiRequest<Transaction>(`/transactions/${kind}`, {
+        method: 'POST',
+        body,
+        headers: { 'Idempotency-Key': idempotencyKey },
+      });
+    },
+    // Failed attempts are recorded too, so history and reports change either way.
+    onSettled: () =>
+      Promise.all(
+        ['account', 'history', 'customerAccounts', 'reports'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
+}
