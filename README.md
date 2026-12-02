@@ -125,9 +125,10 @@ Para tutarları **string** olarak alınır ve döner (`"250.75"` → `"250.7500"
 | Metot | Yol | Açıklama |
 |---|---|---|
 | POST | `/auth/login` | JWT al (dakikada 5 deneme) |
-| POST · GET | `/customers` | Müşteri oluştur · sayfalı listele |
+| POST · GET | `/customers` | Müşteri oluştur · sayfalı listele; `q` ile ada göre (içinde geçen), e-posta veya TC kimlik no başına göre arama |
 | GET · PATCH | `/customers/{id}` | Detay · güncelle (TC kimlik no değişmez) |
 | POST · GET | `/customers/{customerId}/accounts` | Hesap aç · müşterinin hesapları |
+| GET | `/accounts?accountNumber=TR…` | Hesap numarasıyla (boşluklu da yazılabilir) hesap ve sahibinin adı; bakiye dönmez |
 | GET | `/accounts/{id}` | Hesap detayı ve güncel bakiye |
 | PATCH | `/accounts/{id}/status` | `ACTIVE` ↔ `PASSIVE`; gerçek bir değişiklik, yapan kullanıcıyla durum geçmişine yazılır |
 | GET | `/accounts/{id}/status-history` | Hesabın durum geçmişi (sayfalı, en yeni önce): eski → yeni durum, kim, ne zaman |

@@ -8,7 +8,7 @@ import {
 } from '../common/pagination/pagination-query.dto';
 import { CustomersService } from '../customers/customers.service';
 import { generateAccountNumber } from './account-number';
-import { AccountsRepository, StatusChangeWithUser } from './accounts.repository';
+import { AccountsRepository, AccountWithOwner, StatusChangeWithUser } from './accounts.repository';
 
 @Injectable()
 export class AccountsService {
@@ -26,6 +26,14 @@ export class AccountsService {
     const account = await this.accounts.findById(id);
     if (!account) {
       throw new ResourceNotFoundException('Account', id);
+    }
+    return account;
+  }
+
+  async getByAccountNumber(accountNumber: string): Promise<AccountWithOwner> {
+    const account = await this.accounts.findByAccountNumber(accountNumber);
+    if (!account) {
+      throw new ResourceNotFoundException('Account', accountNumber);
     }
     return account;
   }

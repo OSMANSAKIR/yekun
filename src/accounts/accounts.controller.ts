@@ -14,6 +14,8 @@ import {
 } from '../common/pagination/paginated-response.dto';
 import { PaginationQueryDto } from '../common/pagination/pagination-query.dto';
 import { AccountsService } from './accounts.service';
+import { AccountLookupQueryDto } from './dto/account-lookup-query.dto';
+import { AccountLookupResponseDto } from './dto/account-lookup-response.dto';
 import { AccountResponseDto } from './dto/account-response.dto';
 import { AccountStatusChangeResponseDto } from './dto/account-status-change-response.dto';
 import { UpdateAccountStatusDto } from './dto/update-account-status.dto';
@@ -24,6 +26,17 @@ import { UpdateAccountStatusDto } from './dto/update-account-status.dto';
 @Controller('accounts')
 export class AccountsController {
   constructor(private readonly accountsService: AccountsService) {}
+
+  @Get()
+  @ApiOkResponse({
+    type: AccountLookupResponseDto,
+    description: 'The account with this number and its owner name (no balance)',
+  })
+  async lookup(@Query() query: AccountLookupQueryDto): Promise<AccountLookupResponseDto> {
+    return AccountLookupResponseDto.from(
+      await this.accountsService.getByAccountNumber(query.accountNumber),
+    );
+  }
 
   @Get(':id')
   @ApiOkResponse({

@@ -183,6 +183,12 @@ Teknik hatalar `PROCESSING_ERROR` sebebiyle kaydedilir.
 - **Geçmiş** (`GET /accounts/{id}/transactions`): `source = X OR target = X`. Filtreler: tarih `[from, to)`, tip, tutar
   aralığı (ondalık olarak karşılaştırılır). Sıralama yalnızca whitelist'teki alanlarla (`createdAt`, `amount`) yapılabilir.
   Aynı değere sahip satırlarda `id` ikinci sıralama ölçütüdür (sayfalar kaymaz). `size` en fazla 100.
+- **Hesap numarasıyla arama** (`GET /accounts?accountNumber=`): tam eşleşme, unique index. Girdi boşluklar atılıp büyük harfe
+  çevrildikten sonra `TR` + 24 hane olarak doğrulanır. Cevap **bakiye içermez**; yalnızca hesap, para birimi, durum ve sahibinin
+  adı döner. Bu uç, alıcıyı göndermeden önce tanımak içindir ve bir hesap numarasını bilmek bakiyeyi görmeye yetmemelidir.
+- **Müşteri araması** (`GET /customers?q=`): ad içinde geçen (`ILIKE`), e-posta ve TC kimlik no başından eşleşme. Prisma
+  `contains`/`startsWith` değerlerini LIKE kalıbına olduğu gibi koyduğu için `%` ve `_` repository'de kaçırılır; aksi halde
+  `q=%` bütün müşterileri döndürüyordu (e2e testi bunu yakaladı).
 - **Sistem genelindeki liste** (`GET /transactions`): hesap geçmişinin filtrelerine durum, para birimi ve referans no (tam
   eşleşme, unique index) eklenir. Sorgu DTO'su hesap geçmişi DTO'sundan türer, validasyon tekrar yazılmaz. İki uç da aynı
   `findPage` sorgusunu kullanır; her satır iki tarafın hesap numarası ile sahibinin **yalnızca adını** (TC ve e-posta değil)
@@ -243,6 +249,20 @@ koşulu da dahil) settle'daki `PENDING → SUCCESS` güncellemesinin HOT (heap-o
 tablonun tüm index'lerine yeni girdi yazılır. Sistemin en sıcak yolunu, seyrek bir okuma için %6–9 yavaşlatmak doğru takas
 değil. Ne zaman eklenir: başarısız oranı çok düşerse (ilk sayfada elenen satır sayısı artar) veya tablo büyüyüp sayım
 pahalılaşırsa; o zaman 20 kat küçük olan kısmi index tercih edilir. Referans numarası araması unique index'i kullanır (0,02 ms).
+
+**Müşteri araması için `pg_trgm` gerekli mi?** 200 bin müşteriyle ölçüldü (`ILIKE '%q%' OR email LIKE 'q%' OR national_id LIKE 'q%'`):
+
+| | Nadir terim | Sık terim ("demir", 16 bin eşleşme) | Ek boyut |
+|---|---|---|---|
+| Index yok (bugün) | Parallel Seq Scan: 31 ms | 28 ms | — |
+| Yalnızca trigram GIN (ad + e-posta) | **Yine Seq Scan**: 32 ms | 28 ms | 15 MB |
+| Trigram GIN (ad) + `varchar_pattern_ops` (e-posta) + `bpchar_pattern_ops` (TC) | BitmapOr: **1 ms** | 11,5 ms | 23,5 MB (tablo 23 MB) |
+
+İkinci satır öğreticidir: `OR`'un **bir** dalı bile index kullanamazsa (TC'de önek araması; varsayılan collation'da düz btree
+`LIKE 'x%'`'i karşılamaz) bütün sorgu tam taramaya düşer. Yani trigram tek başına yetmez, her dala uygun index gerekir.
+Karar: **şimdilik eklenmedi.** Bu bir operatör araması; panelde 300 ms debounce ile çalışıyor ve 200 bin müşteride bile 30 ms.
+`pg_trgm` bir PostgreSQL eklentisidir (managed veritabanlarında ayrıca izin ister); müşteri sayısı milyonlara çıkarsa veya arama
+müşteriye açılırsa üç index birlikte, yeni bir migration'la eklenir.
 
 **Ölçümde ortaya çıkan iki bulgu (bilerek düzeltilmedi, ölçek planında):**
 
@@ -345,9 +365,6 @@ Günde milyonlarca işlem hedefinde, önem sırasına göre:
 
 Kapsam dışında kaldığı veya zamana sığmadığı için yapılmayan, ama sıradaki adım olacak işler:
 
-- **Hesap numarasıyla hedef seçimi:** `GET /accounts?accountNumber=` uç noktası. Transfer formu UUID yerine IBAN alır ve göndermeden
-  önce sahibinin adını, para birimini ve durumunu gösterir. Bugün panel aynı ihtiyacı müşteri → hesap seçicisiyle karşılıyor
-  (ilk 100 müşteri yüklenir; daha büyük veride arama ucu gerekir).
 - **Grafikte boş dönemler:** periodic rapor bugün yalnızca hareket olan dönemleri döndürüyor; panel boşlukları istemcide sıfırla
   dolduruyor. `generate_series` ile boş dönemleri SQL'de üretmek, her istemcinin aynı işi tekrar yapmasını önler.
 - **Geçmiş tablosunda "İşlem sonrası bakiye" sütunu:** ledger'daki `balance_after` değeri geçmiş uç noktasına eklenip

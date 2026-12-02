@@ -14,6 +14,10 @@ export interface StatusChange {
   changedBy: string;
 }
 
+export type AccountWithOwner = Prisma.AccountGetPayload<{
+  include: { customer: { select: { name: true } } };
+}>;
+
 export type StatusChangeWithUser = Prisma.AccountStatusChangeGetPayload<{
   include: { user: { select: { id: true; username: true } } };
 }>;
@@ -28,6 +32,13 @@ export class AccountsRepository {
 
   findById(id: string): Promise<Account | null> {
     return this.prisma.account.findUnique({ where: { id } });
+  }
+
+  findByAccountNumber(accountNumber: string): Promise<AccountWithOwner | null> {
+    return this.prisma.account.findUnique({
+      where: { accountNumber },
+      include: { customer: { select: { name: true } } },
+    });
   }
 
   async findPageByCustomer(

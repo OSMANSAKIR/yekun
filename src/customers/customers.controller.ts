@@ -12,9 +12,9 @@ import {
   ApiPaginatedResponse,
   PaginatedResponseDto,
 } from '../common/pagination/paginated-response.dto';
-import { PaginationQueryDto } from '../common/pagination/pagination-query.dto';
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
+import { CustomerSearchQueryDto } from './dto/customer-search-query.dto';
 import { CustomerResponseDto } from './dto/customer-response.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 
@@ -34,7 +34,7 @@ export class CustomersController {
   @Get()
   @ApiPaginatedResponse(CustomerResponseDto)
   async list(
-    @Query() query: PaginationQueryDto,
+    @Query() query: CustomerSearchQueryDto,
   ): Promise<PaginatedResponseDto<CustomerResponseDto>> {
     const page = await this.customersService.list(query);
     return PaginatedResponseDto.of(page, query, CustomerResponseDto.from);

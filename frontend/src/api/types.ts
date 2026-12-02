@@ -44,6 +44,15 @@ export interface Transaction {
   completedAt: string | null;
 }
 
+/** An account found by its number: enough to recognise the payee, no balance. */
+export interface AccountLookup {
+  id: string;
+  accountNumber: string;
+  currency: string;
+  status: AccountStatus;
+  customerName: string;
+}
+
 export interface AccountParty {
   id: string;
   accountNumber: string;

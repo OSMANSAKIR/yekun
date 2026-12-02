@@ -26,6 +26,7 @@ describe('AccountsService', () => {
     repository = {
       create: jest.fn(),
       findById: jest.fn(),
+      findByAccountNumber: jest.fn(),
       findPageByCustomer: jest.fn(),
       changeStatus: jest.fn(),
     } as unknown as jest.Mocked<AccountsRepository>;
@@ -60,6 +61,14 @@ describe('AccountsService', () => {
     repository.findById.mockResolvedValue(null);
 
     await expect(service.getById('missing')).rejects.toMatchObject({
+      errorCode: 'ACCOUNT_NOT_FOUND',
+    });
+  });
+
+  it('throws ACCOUNT_NOT_FOUND for an unknown account number', async () => {
+    repository.findByAccountNumber.mockResolvedValue(null);
+
+    await expect(service.getByAccountNumber('TR000000000000000000000000')).rejects.toMatchObject({
       errorCode: 'ACCOUNT_NOT_FOUND',
     });
   });

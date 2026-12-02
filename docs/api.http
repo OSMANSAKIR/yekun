@@ -36,6 +36,10 @@ Content-Type: application/json
 GET {{api}}/customers?page=1&size=20
 Authorization: Bearer {{token}}
 
+### Search customers: part of the name, or the beginning of the e-mail or national id
+GET {{api}}/customers?q=yılmaz&page=1&size=20
+Authorization: Bearer {{token}}
+
 ### Get customer
 GET {{api}}/customers/{{ayse}}
 Authorization: Bearer {{token}}
@@ -58,6 +62,10 @@ Content-Type: application/json
 
 ### Accounts of a customer
 GET {{api}}/customers/{{ayse}}/accounts
+Authorization: Bearer {{token}}
+
+### Find an account by its number (spaces allowed); returns the owner's name, no balance
+GET {{api}}/accounts?accountNumber=TR33 0006 1005 1978 6457 8413 28
 Authorization: Bearer {{token}}
 
 ### Account details and balance

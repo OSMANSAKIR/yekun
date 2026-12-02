@@ -4,23 +4,37 @@ import { useCreateCustomer, useCustomers } from '../api/hooks';
 import { PageHeader } from '../components/Layout';
 import { Button, Card, EmptyState, ErrorAlert, Field, Input, Loading, Pagination } from '../components/ui';
 import { formatDate } from '../lib/format';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 export function CustomersPage() {
   const [page, setPage] = useState(1);
+  const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const { data, isPending, error } = useCustomers(page);
+  const { data, isPending, isFetching, error } = useCustomers(page, useDebouncedValue(query.trim()));
 
   return (
     <>
       <PageHeader
         title="Müşteriler"
-        subtitle={data ? `${data.totalItems} müşteri` : undefined}
+        subtitle={data ? `${data.totalItems} müşteri${query.trim() ? ' bulundu' : ''}` : undefined}
         actions={<Button onClick={() => setShowForm((v) => !v)}>{showForm ? 'Vazgeç' : 'Yeni müşteri'}</Button>}
       />
       {showForm && <CreateCustomerForm onCreated={() => setShowForm(false)} />}
-      <Card>
+      <Card
+        title={
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setPage(1); }}
+            placeholder="Ad, e-posta veya TC kimlik no ile ara"
+            aria-label="Müşteri ara"
+            className="w-80 max-w-full font-normal"
+          />
+        }
+        actions={isFetching && !isPending ? <span className="text-xs text-stone-400">Aranıyor…</span> : undefined}
+      >
         {isPending ? <Loading /> : error ? <ErrorAlert error={error} /> : data.items.length === 0 ? (
-          <EmptyState>Henüz müşteri yok.</EmptyState>
+          <EmptyState>{query.trim() ? 'Aramaya uyan müşteri yok.' : 'Henüz müşteri yok.'}</EmptyState>
         ) : (
           <>
             <div className="overflow-x-auto">

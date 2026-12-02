@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { apiRequest, toQuery } from './client';
 import type {
   Account,
+  AccountLookup,
   AccountReport,
   AccountStatusChange,
   AccountStatus,
@@ -35,18 +36,12 @@ const rangeQuery = ({ from, to }: DateRange) => ({
 /** Reports refresh on their own while visible, so the dashboard follows new money movements. */
 const LIVE_REFRESH_MS = 15_000;
 
-export const useCustomers = (page: number) =>
+/** `q` matches part of the name or the beginning of the e-mail or national id. */
+export const useCustomers = (page: number, q = '', size = 10) =>
   useQuery({
-    queryKey: ['customers', page],
-    queryFn: () => apiRequest<Page<Customer>>(`/customers${toQuery({ page, size: 10 })}`),
+    queryKey: ['customers', page, q, size],
+    queryFn: () => apiRequest<Page<Customer>>(`/customers${toQuery({ page, size, q })}`),
     placeholderData: keepPreviousData,
-  });
-
-// shortcut: pickers load the first 100 customers (the API's page cap); a name search endpoint would be needed beyond that.
-export const useAllCustomers = () =>
-  useQuery({
-    queryKey: ['customers', 'all'],
-    queryFn: () => apiRequest<Page<Customer>>(`/customers${toQuery({ page: 1, size: 100 })}`),
   });
 
 export const useCustomer = (id: string) =>
@@ -61,6 +56,13 @@ export const useCustomerAccounts = (customerId: string) =>
     queryKey: ['customerAccounts', customerId],
     queryFn: () => apiRequest<Page<Account>>(`/customers/${customerId}/accounts?size=100`),
     enabled: customerId !== '',
+  });
+
+export const useAccountLookup = (accountNumber: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['accountLookup', accountNumber],
+    queryFn: () => apiRequest<AccountLookup>(`/accounts${toQuery({ accountNumber })}`),
+    enabled,
   });
 
 export const useAccount = (id: string) =>

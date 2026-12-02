@@ -191,6 +191,44 @@ describe('Customers & accounts (e2e)', () => {
         .expect(404);
     });
 
+    it('finds an account by its number, written in groups and lower case, without its balance', async () => {
+      const { accountNumber } = (await api().get(`/api/v1/accounts/${accountId}`)).body as {
+        accountNumber: string;
+      };
+      const grouped = accountNumber.toLowerCase().replace(/(.{4})/g, '$1 ');
+
+      const res = await api().get('/api/v1/accounts').query({ accountNumber: grouped }).expect(200);
+
+      expect(res.body).toEqual({
+        id: accountId,
+        accountNumber,
+        currency: 'TRY',
+        status: 'ACTIVE',
+        customerName: 'Mehmet Demir',
+      });
+    });
+
+    it('answers 404 for an unknown account number and 400 for a malformed one', async () => {
+      const missing = await api()
+        .get('/api/v1/accounts?accountNumber=TR000000000000000000000000')
+        .expect(404);
+      expect(missing.body).toMatchObject({ errorCode: 'ACCOUNT_NOT_FOUND' });
+
+      await api().get('/api/v1/accounts?accountNumber=TR12').expect(400);
+      await api().get('/api/v1/accounts').expect(400);
+    });
+
+    it.each([
+      ['part of the name, any case', 'ehmet DEM', ['Mehmet Demir']],
+      ['the beginning of the e-mail', 'MEHMET@', ['Mehmet Demir']],
+      ['the beginning of the national id', '2000000', ['Mehmet Demir']],
+      ['a LIKE wildcard, taken literally', '%', []],
+    ])('searches customers by %s', async (_case, q, names) => {
+      const res = await api().get('/api/v1/customers').query({ q }).expect(200);
+
+      expect((res.body as { items: { name: string }[] }).items.map((c) => c.name)).toEqual(names);
+    });
+
     it('returns 404 for an unknown account', async () => {
       const res = await api()
         .get('/api/v1/accounts/00000000-0000-4000-8000-000000000000')

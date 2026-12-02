@@ -5,6 +5,9 @@ import { isUniqueViolation } from '../prisma/prisma-errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { CustomerAlreadyExistsException } from './exceptions/customer-already-exists.exception';
 
+/** Prisma puts `contains`/`startsWith` values into LIKE patterns as they are, so LIKE's wildcards are escaped. */
+const likeLiteral = (text: string) => text.replace(/[\\%_]/g, '\\$&');
+
 @Injectable()
 export class CustomersRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -26,14 +29,29 @@ export class CustomersRepository {
     return customer !== null;
   }
 
-  async findPage(skip: number, take: number): Promise<PageResult<Customer>> {
+  /**
+   * `search` matches anywhere in the name (ILIKE, case-insensitive) or the beginning of the e-mail
+   * (stored lower-cased) or national id. Without a trigram index this is a sequential scan; see §6.
+   */
+  async findPage(skip: number, take: number, search?: string): Promise<PageResult<Customer>> {
+    const literal = search && likeLiteral(search);
+    const where: Prisma.CustomerWhereInput | undefined = literal
+      ? {
+          OR: [
+            { name: { contains: literal, mode: 'insensitive' } },
+            { email: { startsWith: literal.toLowerCase() } },
+            { nationalId: { startsWith: literal } },
+          ],
+        }
+      : undefined;
     const [items, totalItems] = await this.prisma.$transaction([
       this.prisma.customer.findMany({
+        where,
         skip,
         take,
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       }),
-      this.prisma.customer.count(),
+      this.prisma.customer.count({ where }),
     ]);
     return { items, totalItems };
   }

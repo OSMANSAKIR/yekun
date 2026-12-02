@@ -1,6 +1,6 @@
 import { Customer } from '@prisma/client';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception';
-import { PaginationQueryDto } from '../common/pagination/pagination-query.dto';
+import { CustomerSearchQueryDto } from './dto/customer-search-query.dto';
 import { CustomersRepository } from './customers.repository';
 import { CustomersService } from './customers.service';
 
@@ -52,12 +52,12 @@ describe('CustomersService', () => {
     expect(repository.update).not.toHaveBeenCalled();
   });
 
-  it('translates page/size into offset/limit', async () => {
+  it('translates page/size into offset/limit and passes the search on', async () => {
     repository.findPage.mockResolvedValue({ items: [], totalItems: 0 });
-    const query = Object.assign(new PaginationQueryDto(), { page: 3, size: 10 });
+    const query = Object.assign(new CustomerSearchQueryDto(), { page: 3, size: 10, q: 'yılmaz' });
 
     await service.list(query);
 
-    expect(repository.findPage).toHaveBeenCalledWith(20, 10);
+    expect(repository.findPage).toHaveBeenCalledWith(20, 10, 'yılmaz');
   });
 });
