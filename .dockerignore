@@ -5,3 +5,5 @@ test
 .git
 .env
 *.md
+frontend
+scripts/load-test.mjs
