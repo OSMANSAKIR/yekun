@@ -66,6 +66,12 @@ export interface TransactionListItem extends Transaction {
   performedBy: UserSummary | null;
 }
 
+/** A row of one account's history: plus that account's balance right after the movement. */
+export interface AccountTransaction extends TransactionListItem {
+  /** null for a failed attempt, which moved no money. */
+  balanceAfter: string | null;
+}
+
 export interface LedgerEntry {
   accountId: string;
   direction: 'DEBIT' | 'CREDIT';

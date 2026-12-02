@@ -6,6 +6,7 @@ import { TransactionHistoryQueryDto } from './dto/transaction-history-query.dto'
 import { TransactionSearchQueryDto } from './dto/transaction-search-query.dto';
 import { TransactionHistoryRepository } from './transaction-history.repository';
 import {
+  AccountHistoryItem,
   TransactionHistoryFilter,
   TransactionListItem,
   TransactionWithLedger,
@@ -39,9 +40,14 @@ export class TransactionHistoryService {
   async listForAccount(
     accountId: string,
     query: TransactionHistoryQueryDto,
-  ): Promise<PageResult<TransactionListItem>> {
+  ): Promise<PageResult<AccountHistoryItem>> {
     await this.accountsService.getById(accountId);
-    return this.history.findPage({ ...toFilter(query), accountId }, pageOffset(query), query.size);
+    return this.history.findPageForAccount(
+      accountId,
+      toFilter(query),
+      pageOffset(query),
+      query.size,
+    );
   }
 
   search(query: TransactionSearchQueryDto): Promise<PageResult<TransactionListItem>> {

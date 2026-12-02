@@ -183,6 +183,10 @@ Teknik hatalar `PROCESSING_ERROR` sebebiyle kaydedilir.
 - **Geçmiş** (`GET /accounts/{id}/transactions`): `source = X OR target = X`. Filtreler: tarih `[from, to)`, tip, tutar
   aralığı (ondalık olarak karşılaştırılır). Sıralama yalnızca whitelist'teki alanlarla (`createdAt`, `amount`) yapılabilir.
   Aynı değere sahip satırlarda `id` ikinci sıralama ölçütüdür (sayfalar kaymaz). `size` en fazla 100.
+- **İşlem sonrası bakiye:** hesap geçmişinin her satırı, o işlemin **bu hesaba ait** ledger satırındaki `balance_after`
+  değerini taşır (banka ekstresindeki "bakiye" sütunu). Prisma `include: { ledgerEntries: { where: { accountId } } }` ile
+  sayfanın tamamı için tek bir toplu sorgu (`transaction_id IN (…) AND account_id = …`, `ledger_entries(transaction_id)`
+  index'i) çalışır, satır başına sorgu yoktur. Başarısız denemenin ledger satırı olmadığı için değer `null` döner.
 - **Hesap numarasıyla arama** (`GET /accounts?accountNumber=`): tam eşleşme, unique index. Girdi boşluklar atılıp büyük harfe
   çevrildikten sonra `TR` + 24 hane olarak doğrulanır. Cevap **bakiye içermez**; yalnızca hesap, para birimi, durum ve sahibinin
   adı döner. Bu uç, alıcıyı göndermeden önce tanımak içindir ve bir hesap numarasını bilmek bakiyeyi görmeye yetmemelidir.
@@ -367,8 +371,6 @@ Kapsam dışında kaldığı veya zamana sığmadığı için yapılmayan, ama s
 
 - **Grafikte boş dönemler:** periodic rapor bugün yalnızca hareket olan dönemleri döndürüyor; panel boşlukları istemcide sıfırla
   dolduruyor. `generate_series` ile boş dönemleri SQL'de üretmek, her istemcinin aynı işi tekrar yapmasını önler.
-- **Geçmiş tablosunda "İşlem sonrası bakiye" sütunu:** ledger'daki `balance_after` değeri geçmiş uç noktasına eklenip
-  gösterilebilir (banka ekstresindeki "bakiye" sütunu).
 - **Raporlarda saat dilimi:** dönemler UTC takvimine göre gruplanıyor, panelin tarih aralıkları ise yerel gece yarısından başlıyor.
   Türkiye UTC+3 olduğundan "Bugün" seçildiğinde 00:00–03:00 arası işlemler grafikte bir önceki UTC gününe düşüyor (toplamlar doğru,
   yalnızca gün etiketi kayıyor). Çözüm, periodic rapora doğrulanmış bir `timezone` parametresi ekleyip

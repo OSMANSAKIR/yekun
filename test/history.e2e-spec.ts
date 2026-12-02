@@ -162,4 +162,32 @@ describe('Transaction history (e2e)', () => {
       expect(res.body).toMatchObject({ errorCode: 'TRANSACTION_NOT_FOUND' });
     });
   });
+
+  describe('balance after each movement', () => {
+    it("shows this account's balance after every movement, and none for a failed attempt", async () => {
+      const account = await openAccount(app);
+      const other = await openAccount(app, { initialBalance: '10' });
+      const post = (path: string, body: object, status: number) =>
+        api().post(`/api/v1/transactions/${path}`).send(body).expect(status);
+      const transfer = (sourceAccountId: string, targetAccountId: string, amount: string) =>
+        post('transfers', { sourceAccountId, targetAccountId, amount }, 201);
+
+      await post('deposits', { accountId: account, amount: '100' }, 201);
+      await post('withdrawals', { accountId: account, amount: '30.25' }, 201);
+      await transfer(account, other, '20');
+      await transfer(other, account, '5.5');
+      await post('withdrawals', { accountId: account, amount: '1000' }, 422);
+
+      const res = await api().get(`/api/v1/accounts/${account}/transactions`).expect(200);
+      const rows = (res.body as { items: { type: string; balanceAfter: string | null }[] }).items;
+
+      expect(rows.map(({ type, balanceAfter }) => [type, balanceAfter])).toEqual([
+        ['WITHDRAWAL', null],
+        ['TRANSFER', '55.2500'],
+        ['TRANSFER', '49.7500'],
+        ['WITHDRAWAL', '69.7500'],
+        ['DEPOSIT', '100.0000'],
+      ]);
+    });
+  });
 });

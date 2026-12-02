@@ -3,6 +3,7 @@ import { apiRequest, toQuery } from './client';
 import type {
   Account,
   AccountLookup,
+  AccountTransaction,
   AccountReport,
   AccountStatusChange,
   AccountStatus,
@@ -78,7 +79,7 @@ export const useHistory = (accountId: string, filters: HistoryFilters) =>
   useQuery({
     queryKey: ['history', accountId, filters],
     queryFn: () =>
-      apiRequest<Page<TransactionListItem>>(
+      apiRequest<Page<AccountTransaction>>(
         `/accounts/${accountId}/transactions${toQuery({ ...filters, ...rangeQuery(filters) })}`,
       ),
     placeholderData: keepPreviousData,

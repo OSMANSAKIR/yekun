@@ -38,8 +38,6 @@ export interface Leg {
 }
 
 export interface TransactionHistoryFilter {
-  /** Restricts to one account's incoming and outgoing transactions. */
-  accountId?: string;
   status?: TransactionStatus;
   currency?: string;
   referenceNo?: string;
@@ -62,6 +60,11 @@ export const LIST_INCLUDE = {
 } satisfies Prisma.TransactionInclude;
 
 export type TransactionListItem = Prisma.TransactionGetPayload<{ include: typeof LIST_INCLUDE }>;
+
+/** A row of one account's history: also that account's ledger line (none for a failed attempt). */
+export type AccountHistoryItem = Prisma.TransactionGetPayload<{
+  include: typeof LIST_INCLUDE & { ledgerEntries: { select: { balanceAfter: true } } };
+}>;
 
 export type TransactionWithLedger = Prisma.TransactionGetPayload<{
   include: { ledgerEntries: true; performer: { select: { id: true; username: true } } };
