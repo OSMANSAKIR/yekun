@@ -1,11 +1,10 @@
 import { INestApplication } from '@nestjs/common';
 import { Prisma, TransactionStatus, TransactionType } from '@prisma/client';
-import request from 'supertest';
 import { App } from 'supertest/types';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { resetDatabase } from './setup/database';
 import { openAccount } from './setup/fixtures';
-import { createTestApp } from './setup/test-app';
+import { authorizedApi, createTestApp } from './setup/test-app';
 
 interface Page {
   items: { amount: string; type: string; createdAt: string }[];
@@ -18,7 +17,7 @@ describe('Transaction history (e2e)', () => {
   let prisma: PrismaService;
   let accountA: string;
   let accountB: string;
-  const api = () => request(app.getHttpServer());
+  const api = () => authorizedApi(app);
   const history = async (query = '') => {
     const res = await api().get(`/api/v1/accounts/${accountA}/transactions${query}`).expect(200);
     return res.body as Page;

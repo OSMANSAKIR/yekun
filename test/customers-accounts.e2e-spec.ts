@@ -1,13 +1,12 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { App } from 'supertest/types';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { resetDatabase } from './setup/database';
-import { createTestApp } from './setup/test-app';
+import { authorizedApi, createTestApp } from './setup/test-app';
 
 describe('Customers & accounts (e2e)', () => {
   let app: INestApplication<App>;
-  const api = () => request(app.getHttpServer());
+  const api = () => authorizedApi(app);
   const newCustomer = {
     name: '  Ayşe Yılmaz ',
     email: 'Ayse.Yilmaz@Example.com',

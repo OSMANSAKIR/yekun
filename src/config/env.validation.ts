@@ -1,5 +1,15 @@
 import { plainToInstance } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsNotEmpty, IsString, Max, Min, validateSync } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsString,
+  Max,
+  Min,
+  MinLength,
+  validateSync,
+} from 'class-validator';
 
 export enum NodeEnv {
   Development = 'development',
@@ -25,6 +35,28 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   DATABASE_URL!: string;
+
+  /** HMAC key for access tokens; long enough to resist brute force. */
+  @IsString()
+  @MinLength(32)
+  JWT_SECRET!: string;
+
+  @IsInt()
+  @Min(60)
+  JWT_EXPIRES_IN_SECONDS: number = 3600;
+
+  /** Requests per client IP per THROTTLE_TTL_SECONDS window. */
+  @IsInt()
+  @Min(1)
+  THROTTLE_LIMIT: number = 100;
+
+  @IsInt()
+  @Min(1)
+  THROTTLE_TTL_SECONDS: number = 60;
+
+  /** Comma-separated list of origins allowed by CORS. */
+  @IsString()
+  CORS_ORIGINS: string = 'http://localhost:5173';
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {

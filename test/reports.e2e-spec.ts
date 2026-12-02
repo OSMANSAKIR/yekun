@@ -1,19 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { EntryDirection, Prisma, TransactionStatus, TransactionType } from '@prisma/client';
-import request from 'supertest';
 import { App } from 'supertest/types';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { resetDatabase } from './setup/database';
 import { openAccount } from './setup/fixtures';
-import { createTestApp } from './setup/test-app';
+import { authorizedApi, createTestApp } from './setup/test-app';
 
 describe('Reports (e2e)', () => {
   let app: INestApplication<App>;
   let accountA: string;
   let accountB: string;
   const report = async (path: string) => {
-    const res = await request(app.getHttpServer()).get(`/api/v1/reports/${path}`).expect(200);
+    const res = await authorizedApi(app).get(`/api/v1/reports/${path}`).expect(200);
     return res.body as Record<string, unknown>;
   };
 
@@ -176,7 +175,7 @@ describe('Reports (e2e)', () => {
     });
 
     it.each(['', 'period=yearly'])('rejects a missing or unknown period (%s)', async (query) => {
-      await request(app.getHttpServer()).get(`/api/v1/reports/periodic?${query}`).expect(400);
+      await authorizedApi(app).get(`/api/v1/reports/periodic?${query}`).expect(400);
     });
   });
 
@@ -202,7 +201,7 @@ describe('Reports (e2e)', () => {
     });
 
     it('returns 404 for an unknown account', async () => {
-      await request(app.getHttpServer())
+      await authorizedApi(app)
         .get('/api/v1/reports/accounts/00000000-0000-4000-8000-000000000000')
         .expect(404);
     });

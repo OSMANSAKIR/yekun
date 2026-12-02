@@ -1,10 +1,9 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { App } from 'supertest/types';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { resetDatabase } from './setup/database';
 import { balanceOf, openAccount } from './setup/fixtures';
-import { createTestApp } from './setup/test-app';
+import { authorizedApi, createTestApp } from './setup/test-app';
 
 interface TransactionBody {
   id: string;
@@ -15,7 +14,7 @@ interface TransactionBody {
 describe('Money movements (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  const api = () => request(app.getHttpServer());
+  const api = () => authorizedApi(app);
 
   beforeAll(async () => {
     app = await createTestApp();

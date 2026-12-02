@@ -1,13 +1,13 @@
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
 import { App } from 'supertest/types';
+import { authorizedApi } from './test-app';
 
 let sequence = 0;
 
 /** Creates a customer with unique identifiers and returns its id. */
 export async function createCustomer(app: INestApplication<App>): Promise<string> {
   sequence += 1;
-  const res = await request(app.getHttpServer())
+  const res = await authorizedApi(app)
     .post('/api/v1/customers')
     .send({
       name: `Customer ${sequence}`,
@@ -26,13 +26,13 @@ export async function openAccount(
   options: { currency?: string; initialBalance?: string; customerId?: string } = {},
 ): Promise<string> {
   const customerId = options.customerId ?? (await createCustomer(app));
-  const res = await request(app.getHttpServer())
+  const res = await authorizedApi(app)
     .post(`/api/v1/customers/${customerId}/accounts`)
     .send({ currency: options.currency ?? 'TRY' })
     .expect(201);
   const accountId = (res.body as { id: string }).id;
   if (options.initialBalance) {
-    await request(app.getHttpServer())
+    await authorizedApi(app)
       .post('/api/v1/transactions/deposits')
       .send({ accountId, amount: options.initialBalance })
       .expect(201);
@@ -41,6 +41,6 @@ export async function openAccount(
 }
 
 export async function balanceOf(app: INestApplication<App>, accountId: string): Promise<string> {
-  const res = await request(app.getHttpServer()).get(`/api/v1/accounts/${accountId}`).expect(200);
+  const res = await authorizedApi(app).get(`/api/v1/accounts/${accountId}`).expect(200);
   return (res.body as { balance: string }).balance;
 }

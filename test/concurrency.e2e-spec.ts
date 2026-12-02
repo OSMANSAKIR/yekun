@@ -1,18 +1,18 @@
 import { INestApplication } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import request, { Response } from 'supertest';
+import { Response } from 'supertest';
 import { App } from 'supertest/types';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { resetDatabase } from './setup/database';
 import { balanceOf, openAccount } from './setup/fixtures';
-import { createTestApp } from './setup/test-app';
+import { authorizedApi, createTestApp } from './setup/test-app';
 
 const errorCodeOf = (res: Response) => (res.body as { errorCode?: string }).errorCode;
 
 describe('Concurrency (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  const api = () => request(app.getHttpServer());
+  const api = () => authorizedApi(app);
 
   beforeAll(async () => {
     app = await createTestApp();
