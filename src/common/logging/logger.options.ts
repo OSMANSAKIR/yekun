@@ -22,7 +22,15 @@ export function buildLoggerOptions(
     pinoHttp: {
       level: env.LOG_LEVEL,
       genReqId: resolveCorrelationId,
-      redact: ['req.headers.authorization', 'req.headers.cookie'],
+      // Log only what is needed to trace a request; headers (tokens, cookies) never reach the logs.
+      serializers: {
+        req: (req: { id: string; method: string; url: string }) => ({
+          id: req.id,
+          method: req.method,
+          url: req.url,
+        }),
+        res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+      },
       transport:
         env.NODE_ENV === NodeEnv.Development
           ? { target: 'pino-pretty', options: { singleLine: true } }
