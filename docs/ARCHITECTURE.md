@@ -179,6 +179,12 @@ Teknik hatalar `PROCESSING_ERROR` sebebiyle kaydedilir.
   değeri" yaklaşımı, aynı milisaniyedeki iki kayıtta sıralamaya bağlı kalırdı. Ledger zamanı `clock_timestamp()` ile, yani
   kilit alındıktan sonra paranın gerçekten hareket ettiği anda yazılır (`now()` transaction başlangıcını verirdi).
 - **Başarı oranının paydasında** yalnızca sonuçlanmış (SUCCESS + FAILED) işlemler vardır. Hiç tamamlanmış işlem yoksa oran `null` döner.
+- **Mutabakat** (`GET /reports/reconciliation`): para birimi bazında `SUM(accounts.balance)` ile ledger'dan yeniden kurulan
+  bakiye (`SUM(CREDIT) - SUM(DEBIT)`) karşılaştırılır. Fark ve uyuşmayan hesap sayısı döner. Sorgu **tek SQL ifadesi** olduğu
+  için tek bir snapshot okur: o sırada commit olan bir transferin ya iki bacağı birden görülür ya hiçbiri. Bu yüzden sağlıklı
+  bir sistemde fark yük altında da 0'dır. Toplamın yanında **hesap bazında** da karşılaştırma yapılır, çünkü bir hesapta +10,
+  diğerinde −10 olan iki hata toplamda birbirini götürür. Fark çıkarsa servis bunu `error` seviyesinde loglar: bakiye settle
+  yolu dışından değişmiş demektir. Uç nokta tarih aralığı almaz; o anın fotoğrafıdır.
 
 ## 6. Index'ler ve ölçülen sorgu planları
 
@@ -275,7 +281,8 @@ beklenen bedelidir: aynı hesaba yazmalar sıraya girer (doğruluk için bilinç
 | Rate limit sayaçları | Bellekte (instance başına) | Birden fazla instance → Redis storage |
 | Yetkilendirme | Tek rol | Rol (RBAC) ve müşteri-hesap sahiplik kontrolü |
 | DB rolleri | Tek kullanıcı | Uygulama rolü: `transactions`/`ledger_entries` üzerinde yalnızca INSERT ve SELECT; DELETE/TRUNCATE yetkisi yok |
-| Raporlarda saat dilimi | UTC | İş ihtiyacına göre `Europe/Istanbul` parametresi |
+| Raporlarda saat dilimi | UTC | İş ihtiyacına göre `Europe/Istanbul` parametresi (aşağıda §12) |
+| Mutabakat maliyeti | Her çağrıda tüm ledger taranır | Büyük hacimde günlük bakiye snapshot'ı + yalnızca o günün satırlarını kontrol eden artımlı mutabakat |
 
 ## 11. 10 kat (ve ötesi) ölçek için plan
 
@@ -295,3 +302,24 @@ Günde milyonlarca işlem hedefinde, önem sırasına göre:
    asenkron sistemlere güvenle aktarmak. İleri aşamada ledger zaten olay kaydı olduğu için event sourcing'e doğal bir geçiş yolu var.
 7. **Yatay ölçek:** uygulama stateless olduğundan (JWT, DB'de idempotency) instance sayısı artırılabilir. Rate limit için
    Redis, bağlantı sayısı için PgBouncer (transaction pooling) gerekir.
+
+## 12. Daha fazla zamanım olsaydı
+
+Kapsam dışında kaldığı veya zamana sığmadığı için yapılmayan, ama sıradaki adım olacak işler:
+
+- **Hesap numarasıyla hedef seçimi:** `GET /accounts?accountNumber=` uç noktası. Transfer formu UUID yerine IBAN alır ve göndermeden
+  önce sahibinin adını, para birimini ve durumunu gösterir. Bugün panel aynı ihtiyacı müşteri → hesap seçicisiyle karşılıyor
+  (ilk 100 müşteri yüklenir; daha büyük veride arama ucu gerekir).
+- **Tüm sistemin işlem akışı:** `GET /transactions?status&type&from&to&referenceNo&page&size` ve panelde "İşlemler" sayfası
+  (son başarısız işlemler, referans numarasıyla arama). `transactions(created_at)` index'i kullanılır, `size` üst sınırı (100)
+  uygulanır. Bugün geçmiş yalnızca hesap bazında listeleniyor.
+- **Denetim izi:** bir migration ile `transactions.performed_by` alanı (JWT `sub`) ve hesap durum değişiklikleri için ayrı,
+  append-only bir `account_status_history` tablosu. Böylece "bu hesabı kim, ne zaman pasife aldı?" sorusu cevaplanır.
+- **Grafikte boş dönemler:** periodic rapor bugün yalnızca hareket olan dönemleri döndürüyor; panel boşlukları istemcide sıfırla
+  dolduruyor. `generate_series` ile boş dönemleri SQL'de üretmek, her istemcinin aynı işi tekrar yapmasını önler.
+- **Geçmiş tablosunda "İşlem sonrası bakiye" sütunu:** ledger'daki `balance_after` değeri geçmiş uç noktasına eklenip
+  gösterilebilir (banka ekstresindeki "bakiye" sütunu).
+- **Raporlarda saat dilimi:** dönemler UTC takvimine göre gruplanıyor, panelin tarih aralıkları ise yerel gece yarısından başlıyor.
+  Türkiye UTC+3 olduğundan "Bugün" seçildiğinde 00:00–03:00 arası işlemler grafikte bir önceki UTC gününe düşüyor (toplamlar doğru,
+  yalnızca gün etiketi kayıyor). Çözüm, periodic rapora doğrulanmış bir `timezone` parametresi ekleyip
+  `date_trunc(unit, created_at AT TIME ZONE $tz)` ile gruplamak.
