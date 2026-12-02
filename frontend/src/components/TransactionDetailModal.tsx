@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useTransaction } from '../api/hooks';
 import { formatDateTime, formatMoney, shortId } from '../lib/format';
-import { STATUS_LABELS, TYPE_LABELS } from '../lib/labels';
+import { failureLabel, STATUS_LABELS, TYPE_LABELS } from '../lib/labels';
 import { Badge, Button, ErrorAlert, Loading } from './ui';
 
 export function TransactionDetailModal({ transactionId, onClose }: { transactionId: string | null; onClose: () => void }) {
@@ -29,7 +29,9 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
               <Badge tone={data.status === 'SUCCESS' ? 'green' : data.status === 'FAILED' ? 'red' : 'amber'}>{STATUS_LABELS[data.status]}</Badge>
             </div>
             {data.failureReason && (
-              <p className="rounded-lg bg-rose-50 px-3 py-2 font-mono text-xs text-rose-700">{data.failureReason}</p>
+              <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700" title={data.failureReason}>
+                {failureLabel(data.failureReason)} <span className="font-mono text-xs text-rose-500">· {data.failureReason}</span>
+              </p>
             )}
             <div>
               <p className="mb-2 text-xs font-medium text-stone-500">Muhasebe kayıtları (çift taraflı)</p>

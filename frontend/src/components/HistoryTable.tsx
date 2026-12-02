@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useHistory } from '../api/hooks';
 import type { Account, HistoryFilters, Transaction, TransactionType } from '../api/types';
 import { formatDateTime, formatMoney } from '../lib/format';
-import { STATUS_LABELS, TYPE_LABELS } from '../lib/labels';
+import { failureLabel, STATUS_LABELS, TYPE_LABELS } from '../lib/labels';
 import { Badge, Card, EmptyState, ErrorAlert, Field, Input, Loading, Pagination, Select } from './ui';
 import { TransactionDetailModal } from './TransactionDetailModal';
 
@@ -85,7 +85,11 @@ function HistoryRow({ transaction, accountId, onSelect }: { transaction: Transac
       </td>
       <td className="py-2.5 pl-4">
         <Badge tone={STATUS_TONE[transaction.status]}>{STATUS_LABELS[transaction.status]}</Badge>
-        {transaction.failureReason && <span className="ml-2 font-mono text-[11px] text-stone-400">{transaction.failureReason}</span>}
+        {transaction.failureReason && (
+          <span className="ml-2 text-xs text-stone-500" title={transaction.failureReason}>
+            {failureLabel(transaction.failureReason)}
+          </span>
+        )}
       </td>
     </tr>
   );

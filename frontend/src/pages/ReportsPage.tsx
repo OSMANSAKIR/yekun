@@ -5,7 +5,7 @@ import { AccountPicker, NO_ACCOUNT } from '../components/AccountPicker';
 import { PageHeader } from '../components/Layout';
 import { Card, EmptyState, ErrorAlert, Field, Input, Loading, Segmented } from '../components/ui';
 import { formatMoney, formatPercent } from '../lib/format';
-import { TYPE_LABELS } from '../lib/labels';
+import { failureLabel, TYPE_LABELS } from '../lib/labels';
 import { PERIODS, periodTitle, type Period } from '../lib/periods';
 import { presetRange, toDateInput } from '../lib/ranges';
 
@@ -78,7 +78,13 @@ function StatusSection({ range }: { range: DateRange }) {
           </Table>
           {data.failureReasons.length > 0 && (
             <p className="text-xs text-stone-500">
-              Nedenler: {data.failureReasons.map((reason) => `${reason.failureReason} (${reason.count})`).join(', ')}
+              Nedenler:{' '}
+              {data.failureReasons.map((reason, i) => (
+                <span key={reason.failureReason} title={reason.failureReason}>
+                  {i > 0 && ', '}
+                  {failureLabel(reason.failureReason)} ({reason.count})
+                </span>
+              ))}
             </p>
           )}
         </div>

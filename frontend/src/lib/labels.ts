@@ -13,6 +13,17 @@ export const STATUS_LABELS: Record<TransactionStatus, string> = {
   PENDING: 'Bekliyor',
 };
 
+/** Short labels for the failure_reason codes stored on FAILED transactions. */
+const FAILURE_LABELS: Record<string, string> = {
+  INSUFFICIENT_BALANCE: 'Yetersiz bakiye',
+  ACCOUNT_NOT_ACTIVE: 'Pasif hesap',
+  CURRENCY_MISMATCH: 'Para birimi uyuşmazlığı',
+  PROCESSING_ERROR: 'Teknik hata',
+};
+
+/** Unknown codes stay readable as they are; callers keep the raw code in a title attribute. */
+export const failureLabel = (code: string) => FAILURE_LABELS[code] ?? code;
+
 /** User-facing texts for the API's stable error codes. */
 const ERROR_MESSAGES: Record<string, string> = {
   INSUFFICIENT_BALANCE: 'Hesap bakiyesi bu işlem için yeterli değil.',

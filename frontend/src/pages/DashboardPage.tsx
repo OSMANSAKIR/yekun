@@ -5,7 +5,7 @@ import { BarChart, Donut, LineChart, type Series } from '../components/charts';
 import { PageHeader } from '../components/Layout';
 import { Badge, Card, EmptyState, ErrorAlert, Loading, Segmented } from '../components/ui';
 import { formatCompactMoney, formatMoney, formatPercent } from '../lib/format';
-import { TYPE_LABELS } from '../lib/labels';
+import { failureLabel, TYPE_LABELS } from '../lib/labels';
 import { continuousBuckets, PERIODS, periodLabel, periodTitle, type Period } from '../lib/periods';
 import { presetRange, type RangePreset } from '../lib/ranges';
 
@@ -280,7 +280,7 @@ function StatusPanel({ range }: { range: DateRange }) {
               <ul className="space-y-1.5">
                 {data.failureReasons.map((reason) => (
                   <li key={reason.failureReason} className="flex items-center justify-between text-sm">
-                    <span className="font-mono text-xs text-stone-600">{reason.failureReason}</span>
+                    <span className="text-stone-600" title={reason.failureReason}>{failureLabel(reason.failureReason)}</span>
                     <Badge tone="red">{reason.count}</Badge>
                   </li>
                 ))}
