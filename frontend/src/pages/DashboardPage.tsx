@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { usePeriodicReport, useReconciliation, useStatusStatistics, useSummaryReport } from '../api/hooks';
-import type { CurrencyFlow, CurrencyReconciliation, PeriodBucket } from '../api/types';
+import type { CurrencyFlow, CurrencyReconciliation, DateRange, PeriodBucket } from '../api/types';
 import { BarChart, Donut, LineChart, type Series } from '../components/charts';
 import { PageHeader } from '../components/Layout';
 import { Badge, Card, EmptyState, ErrorAlert, Loading, Segmented } from '../components/ui';
 import { formatCompactMoney, formatMoney, formatPercent } from '../lib/format';
 import { TYPE_LABELS } from '../lib/labels';
 import { continuousBuckets, PERIODS, periodLabel, periodTitle, type Period } from '../lib/periods';
+import { presetRange, type RangePreset } from '../lib/ranges';
 
 const CURRENCY_NAMES: Record<string, string> = { TRY: 'Türk lirası', USD: 'ABD doları', EUR: 'Euro' };
 const CURRENCY_ORDER = ['TRY', 'USD', 'EUR'];
@@ -23,27 +24,42 @@ export const FLOW_SERIES: Series[] = [
 const flowValues = (bucket: PeriodBucket) => [Number(bucket.totalIn), Number(bucket.totalOut), Number(bucket.transferVolume)];
 const totalVolume = (bucket: PeriodBucket) => flowValues(bucket).reduce((sum, value) => sum + value, 0);
 
+const RANGES: { value: RangePreset; label: string }[] = [
+  { value: 'today', label: 'Bugün' },
+  { value: 'last7', label: '7 gün' },
+  { value: 'last30', label: '30 gün' },
+  { value: 'all', label: 'Tümü' },
+];
+
 export function DashboardPage() {
-  const [period, setPeriod] = useState<Period>('weekly');
-  const summary = useSummaryReport();
+  const [preset, setPreset] = useState<RangePreset>('last30');
+  const [period, setPeriod] = useState<Period>('daily');
+  const range = presetRange(preset);
+  const rangeLabel = RANGES.find((option) => option.value === preset)!.label;
+  const summary = useSummaryReport(range);
 
   return (
     <>
       <PageHeader
         title="Genel bakış"
         subtitle={<LiveStatus updatedAt={summary.dataUpdatedAt} />}
-        actions={<Segmented label="Dönem" options={PERIODS} value={period} onChange={setPeriod} />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Segmented label="Tarih aralığı" options={RANGES} value={preset} onChange={setPreset} />
+            <Segmented label="Grafik dönemi" options={PERIODS} value={period} onChange={setPeriod} />
+          </div>
+        }
       />
       <div className="space-y-6">
         <ReconciliationCards />
         {summary.isPending ? <Loading /> : summary.error ? <ErrorAlert error={summary.error} /> : summary.data.currencies.length === 0 ? (
-          <Card><EmptyState>Henüz başarılı bir işlem yok.</EmptyState></Card>
+          <Card><EmptyState>Bu aralıkta başarılı bir işlem yok.</EmptyState></Card>
         ) : (
-          <CurrencyCards flows={summary.data.currencies} period={period} />
+          <CurrencyCards flows={summary.data.currencies} period={period} range={range} rangeLabel={rangeLabel} />
         )}
         <div className="grid gap-6 lg:grid-cols-3">
-          <FlowChart period={period} />
-          <StatusPanel />
+          <FlowChart period={period} range={range} />
+          <StatusPanel range={range} />
         </div>
       </div>
     </>
@@ -104,19 +120,19 @@ function LiveStatus({ updatedAt }: { updatedAt: number }) {
   );
 }
 
-function CurrencyCards({ flows, period }: { flows: CurrencyFlow[]; period: Period }) {
-  const periodic = usePeriodicReport(period);
+function CurrencyCards({ flows, period, range, rangeLabel }: { flows: CurrencyFlow[]; period: Period; range: DateRange; rangeLabel: string }) {
+  const periodic = usePeriodicReport(period, range);
   const sorted = [...flows].sort((a, b) => byCurrencyOrder(a.currency, b.currency));
   return (
     <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
       {sorted.map((flow) => (
-        <CurrencyCard key={flow.currency} flow={flow} period={period} buckets={periodic.data ? continuousBuckets(periodic.data.buckets, period, flow.currency) : null} />
+        <CurrencyCard key={flow.currency} flow={flow} period={period} rangeLabel={rangeLabel} buckets={periodic.data ? continuousBuckets(periodic.data.buckets, period, flow.currency) : null} />
       ))}
     </div>
   );
 }
 
-function CurrencyCard({ flow, period, buckets }: { flow: CurrencyFlow; period: Period; buckets: PeriodBucket[] | null }) {
+function CurrencyCard({ flow, period, rangeLabel, buckets }: { flow: CurrencyFlow; period: Period; rangeLabel: string; buckets: PeriodBucket[] | null }) {
   const { currency } = flow;
   return (
     <Card
@@ -126,7 +142,7 @@ function CurrencyCard({ flow, period, buckets }: { flow: CurrencyFlow; period: P
           {CURRENCY_NAMES[currency] ?? currency}
         </span>
       }
-      actions={<span className="text-xs text-stone-500">tüm zamanlar</span>}
+      actions={<span className="text-xs text-stone-500">{rangeLabel}</span>}
     >
       <dl className="grid grid-cols-3 gap-3 tabular">
         <Metric label="Giren" value={formatMoney(flow.totalIn, currency)} note={`${flow.depositCount} yatırma`} tone="text-brand-700" />
@@ -185,9 +201,9 @@ export function BucketTooltip({ bucket, period }: { bucket: PeriodBucket; period
   );
 }
 
-function FlowChart({ period }: { period: Period }) {
+function FlowChart({ period, range }: { period: Period; range: DateRange }) {
   const [currency, setCurrency] = useState('TRY');
-  const { data, isPending, error } = usePeriodicReport(period);
+  const { data, isPending, error } = usePeriodicReport(period, range);
 
   const currencies = [...new Set(data?.buckets.map((bucket) => bucket.currency) ?? [])].sort(byCurrencyOrder);
   const buckets = data ? continuousBuckets(data.buckets, period, currency).slice(-12) : [];
@@ -215,15 +231,15 @@ function FlowChart({ period }: { period: Period }) {
         />
       )}
       <p className="mt-3 text-xs text-stone-500">
-        Son 12 dönem, UTC takvimi. Bir sütunun üzerine gelin (ya da grafiği seçip ok tuşlarını kullanın): o dönemde giren, çıkan ve
+        Seçili aralığın son 12 dönemi, UTC takvimi. Bir sütunun üzerine gelin (ya da grafiği seçip ok tuşlarını kullanın): o dönemde giren, çıkan ve
         hesaplar arasında transfer edilen tutarlar ile işlem sayıları görünür.
       </p>
     </Card>
   );
 }
 
-function StatusPanel() {
-  const { data, isPending, error } = useStatusStatistics();
+function StatusPanel({ range }: { range: DateRange }) {
+  const { data, isPending, error } = useStatusStatistics(range);
   return (
     <Card title="İşlem başarısı">
       {isPending ? <Loading /> : error ? <ErrorAlert error={error} /> : (
