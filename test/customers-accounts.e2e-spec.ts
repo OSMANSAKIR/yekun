@@ -85,7 +85,8 @@ describe('Customers & accounts (e2e)', () => {
         .expect(404);
 
       expect(res.body).toMatchObject({ errorCode: 'CUSTOMER_NOT_FOUND' });
-      await api().get('/api/v1/customers/not-a-uuid').expect(400);
+      const malformed = await api().get('/api/v1/customers/not-a-uuid').expect(400);
+      expect(malformed.body).toMatchObject({ errorCode: 'VALIDATION_ERROR' });
     });
   });
 

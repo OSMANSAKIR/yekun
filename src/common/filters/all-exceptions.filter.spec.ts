@@ -59,6 +59,17 @@ describe('AllExceptionsFilter', () => {
     });
   });
 
+  it('reports any bad request (e.g. a malformed path id) as a validation error', () => {
+    const { host, sentBody } = createHost();
+
+    filter.catch(new BadRequestException('Validation failed (uuid is expected)'), host);
+
+    expect(sentBody()).toMatchObject({
+      errorCode: 'VALIDATION_ERROR',
+      message: 'Validation failed (uuid is expected)',
+    });
+  });
+
   it('hides internals of unexpected errors and logs them', () => {
     const { host, status, sentBody } = createHost();
 

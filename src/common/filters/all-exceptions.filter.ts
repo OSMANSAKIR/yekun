@@ -59,11 +59,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     return {
       statusCode,
-      errorCode:
-        exception instanceof DomainException
-          ? exception.errorCode
-          : (HttpStatus[statusCode] ?? 'HTTP_ERROR'),
+      errorCode: this.errorCodeOf(exception, statusCode),
       message: exception.message,
     };
+  }
+
+  /** Every 400 in this API is an input problem (body, path id, header), so it shares one code. */
+  private errorCodeOf(exception: HttpException, statusCode: number): string {
+    if (exception instanceof DomainException) {
+      return exception.errorCode;
+    }
+    if (statusCode === Number(HttpStatus.BAD_REQUEST)) {
+      return 'VALIDATION_ERROR';
+    }
+    return HttpStatus[statusCode] ?? 'HTTP_ERROR';
   }
 }
