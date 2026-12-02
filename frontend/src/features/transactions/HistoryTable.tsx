@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { useHistory } from '../api/hooks';
-import type { Account, AccountTransaction, HistoryFilters } from '../api/types';
-import { formatDateTime, formatMoney } from '../lib/format';
-import { failureLabel, STATUS_LABELS, STATUS_TONE, TYPE_LABELS } from '../lib/labels';
+import { useHistory } from '../../api/hooks';
+import type { Account, AccountTransaction, HistoryFilters } from '../../api/types';
+import { Badge, Card, EmptyState, ErrorAlert, Loading, Pagination } from '../../components/ui';
+import { formatDateTime, formatMoney } from '../../lib/format';
+import { failureLabel, STATUS_LABELS, STATUS_TONE, TYPE_LABELS } from '../../lib/labels';
 import { HistoryFilterFields, type SetHistoryFilter } from './HistoryFilterFields';
-import { Badge, Card, EmptyState, ErrorAlert, Loading, Pagination } from './ui';
 import { TransactionDetailModal } from './TransactionDetailModal';
 
 const INITIAL: HistoryFilters = { sort: 'createdAt,desc', page: 1, size: 10, type: '' };

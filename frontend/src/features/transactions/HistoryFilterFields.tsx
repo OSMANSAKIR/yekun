@@ -1,6 +1,6 @@
-import type { HistoryFilters, TransactionType } from '../api/types';
-import { TYPE_LABELS } from '../lib/labels';
-import { Field, Input, Select } from './ui';
+import type { HistoryFilters, TransactionType } from '../../api/types';
+import { Field, Input, Select } from '../../components/ui';
+import { TYPE_LABELS } from '../../lib/labels';
 
 export type SetHistoryFilter = <K extends keyof HistoryFilters>(key: K, value: HistoryFilters[K]) => void;
 

@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTransactions } from '../api/hooks';
 import type { AccountParty, TransactionListItem, TransactionSearch, TransactionStatus, TransactionType } from '../api/types';
-import { HistoryFilterFields } from '../components/HistoryFilterFields';
 import { PageHeader } from '../components/Layout';
-import { TransactionDetailModal } from '../components/TransactionDetailModal';
 import { Badge, Button, Card, EmptyState, ErrorAlert, Field, Input, Loading, Pagination, Select } from '../components/ui';
+import { HistoryFilterFields } from '../features/transactions/HistoryFilterFields';
+import { TransactionDetailModal } from '../features/transactions/TransactionDetailModal';
 import { accountTail, formatDateTime, formatMoney } from '../lib/format';
 import { CURRENCIES, failureLabel, STATUS_LABELS, STATUS_TONE, TYPE_LABELS } from '../lib/labels';
 

@@ -1,8 +1,8 @@
-import { useTransaction } from '../api/hooks';
-import { formatDateTime, formatMoney, shortId } from '../lib/format';
-import { failureLabel, STATUS_LABELS, TYPE_LABELS } from '../lib/labels';
-import { Modal } from './Modal';
-import { Badge, Button, ErrorAlert, Loading } from './ui';
+import { useTransaction } from '../../api/hooks';
+import { Modal } from '../../components/Modal';
+import { Badge, Button, ErrorAlert, Loading } from '../../components/ui';
+import { formatDateTime, formatMoney, shortId } from '../../lib/format';
+import { failureLabel, STATUS_LABELS, TYPE_LABELS } from '../../lib/labels';
 
 export function TransactionDetailModal({ transactionId, onClose }: { transactionId: string | null; onClose: () => void }) {
   const { data, isPending, error } = useTransaction(transactionId);

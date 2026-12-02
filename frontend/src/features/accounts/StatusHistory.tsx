@@ -1,7 +1,7 @@
-import { useStatusHistory } from '../api/hooks';
-import type { AccountStatus } from '../api/types';
-import { formatDateTime } from '../lib/format';
-import { Badge, Card, EmptyState, ErrorAlert, Loading } from './ui';
+import { useStatusHistory } from '../../api/hooks';
+import type { AccountStatus } from '../../api/types';
+import { Badge, Card, EmptyState, ErrorAlert, Loading } from '../../components/ui';
+import { formatDateTime } from '../../lib/format';
 
 const StatusBadge = ({ status }: { status: AccountStatus }) => (
   <Badge tone={status === 'ACTIVE' ? 'green' : 'slate'}>{status === 'ACTIVE' ? 'Aktif' : 'Pasif'}</Badge>

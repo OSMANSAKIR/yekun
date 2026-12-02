@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useAccount, useCustomer, useCustomerAccounts, useCustomers, useHistory } from '../api/hooks';
-import type { Account, HistoryFilters } from '../api/types';
-import { accountTail, formatMoney } from '../lib/format';
-import { useDebouncedValue } from '../lib/useDebouncedValue';
-import { Field, Input, Select } from './ui';
+import { useAccount, useCustomer, useCustomerAccounts, useCustomers, useHistory } from '../../api/hooks';
+import type { Account, HistoryFilters } from '../../api/types';
+import { Field, Input, Select } from '../../components/ui';
+import { accountTail, formatMoney } from '../../lib/format';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
 
 const SEARCH_RESULTS = 20;
 

@@ -16,7 +16,7 @@ const CURRENCY_ORDER = ['TRY', 'USD', 'EUR'];
 const byCurrencyOrder = (a: string, b: string) =>
   (CURRENCY_ORDER.indexOf(a) + 1 || 99) - (CURRENCY_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b);
 
-export const FLOW_SERIES: Series[] = [
+const FLOW_SERIES: Series[] = [
   { name: 'Giren', color: '#244c3c' },
   { name: 'Çıkan', color: '#fa6e06' },
   { name: 'Transfer', color: '#425e6a', dashed: true },
@@ -175,7 +175,7 @@ const Metric = ({ label, value, note, tone = 'text-brand-900' }: { label: string
 );
 
 /** What one period means: how much came in, went out and moved between accounts, and how many operations. */
-export function BucketTooltip({ bucket, period }: { bucket: PeriodBucket; period: Period }) {
+function BucketTooltip({ bucket, period }: { bucket: PeriodBucket; period: Period }) {
   const rows = [
     { label: 'Giren (yatırma)', amount: bucket.totalIn, count: bucket.depositCount, color: FLOW_SERIES[0].color },
     { label: 'Çıkan (çekme)', amount: bucket.totalOut, count: bucket.withdrawalCount, color: FLOW_SERIES[1].color },

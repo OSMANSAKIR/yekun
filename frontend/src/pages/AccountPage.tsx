@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useAccount, useChangeAccountStatus, useCustomer } from '../api/hooks';
-import { AccountStatement } from '../components/AccountStatement';
-import { HistoryTable } from '../components/HistoryTable';
-import { StatusHistory } from '../components/StatusHistory';
 import { PageHeader } from '../components/Layout';
 import { ConfirmDialog } from '../components/Modal';
-import { MoneyMovementForm } from '../components/MoneyMovementForm';
 import { Badge, Button, Card, ErrorAlert, Loading } from '../components/ui';
+import { AccountStatement } from '../features/accounts/AccountStatement';
+import { StatusHistory } from '../features/accounts/StatusHistory';
+import { HistoryTable } from '../features/transactions/HistoryTable';
+import { MoneyMovementForm } from '../features/transactions/MoneyMovementForm';
 import { accountTail, formatMoney } from '../lib/format';
 
 export function AccountPage() {

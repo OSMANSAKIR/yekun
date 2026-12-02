@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useAccountReport, usePeriodicReport, useStatusStatistics, useSummaryReport } from '../api/hooks';
 import type { DateRange } from '../api/types';
-import { AccountPicker, NO_ACCOUNT } from '../components/AccountPicker';
 import { PageHeader } from '../components/Layout';
 import { Card, EmptyState, ErrorAlert, Field, Input, Loading, Segmented } from '../components/ui';
+import { AccountPicker, NO_ACCOUNT } from '../features/accounts/AccountPicker';
 import { formatMoney, formatPercent } from '../lib/format';
 import { failureLabel, TYPE_LABELS } from '../lib/labels';
 import { PERIODS, periodTitle, type Period } from '../lib/periods';

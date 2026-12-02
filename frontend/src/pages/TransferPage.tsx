@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAccount } from '../api/hooks';
-import { AccountPicker, NO_ACCOUNT } from '../components/AccountPicker';
 import { PageHeader } from '../components/Layout';
-import { MoneyMovementForm } from '../components/MoneyMovementForm';
 import { Badge, Card, EmptyState } from '../components/ui';
+import { AccountPicker, NO_ACCOUNT } from '../features/accounts/AccountPicker';
+import { MoneyMovementForm } from '../features/transactions/MoneyMovementForm';
 import { formatMoney } from '../lib/format';
 
 export function TransferPage() {

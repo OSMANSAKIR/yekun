@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useAccountReport } from '../api/hooks';
-import type { Account } from '../api/types';
-import { formatMoney } from '../lib/format';
-import { presetRange, type RangePreset } from '../lib/ranges';
-import { Card, ErrorAlert, Loading, Segmented } from './ui';
+import { useAccountReport } from '../../api/hooks';
+import type { Account } from '../../api/types';
+import { Card, ErrorAlert, Loading, Segmented } from '../../components/ui';
+import { formatMoney } from '../../lib/format';
+import { presetRange, type RangePreset } from '../../lib/ranges';
 
 const PRESETS: { value: RangePreset; label: string }[] = [
   { value: 'thisMonth', label: 'Bu ay' },

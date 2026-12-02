@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { useAccount, useAccountLookup, useCustomer, useMoneyMovement, type MoneyMovement } from '../api/hooks';
-import type { Account, AccountLookup, Transaction } from '../api/types';
-import { accountTail, formatMoney } from '../lib/format';
-import { AccountPicker, NO_ACCOUNT, RecentPayees, type AccountChoice, type Payee } from './AccountPicker';
-import { ConfirmDialog } from './Modal';
-import { Button, Card, ErrorAlert, Field, Input, Segmented } from './ui';
+import { useAccount, useAccountLookup, useCustomer, useMoneyMovement, type MoneyMovement } from '../../api/hooks';
+import type { Account, AccountLookup, Transaction } from '../../api/types';
+import { ConfirmDialog } from '../../components/Modal';
+import { Button, Card, ErrorAlert, Field, Input, Segmented } from '../../components/ui';
+import { accountTail, formatMoney } from '../../lib/format';
+import { AccountPicker, NO_ACCOUNT, RecentPayees, type AccountChoice, type Payee } from '../accounts/AccountPicker';
 
 type Kind = MoneyMovement['kind'];
 const TABS: { value: Kind; label: string }[] = [
