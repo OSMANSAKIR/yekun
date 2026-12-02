@@ -310,15 +310,15 @@ Her ikisinin kalıcı çözümü, günlük ön-hesaplanmış özet tablosudur (�
 
 | Seviye | Ne test ediliyor | Araç |
 |---|---|---|
-| Unit (69) | Saf iş kuralları (`settlement-rules`), servis akışları (idempotency replay, FAILED kaydı, aynı hesap), retry sınıflandırması, DTO doğrulama (tutar regex'i, tarih/tutar aralığı, sort whitelist), hata filtresi, şifre hash'i, rapor oranları | Jest, mock repository |
-| e2e (76) | Gerçek HTTP + gerçek PostgreSQL 16 + gerçek migration'lar (trigger ve CHECK dahil), auth, rate limit, helmet, CORS, OpenAPI dokümanının üretilmesi | Testcontainers, Supertest |
+| Unit (85) | Saf iş kuralları (`settlement-rules`), servis akışları (idempotency replay, FAILED kaydı, aynı hesap, işlemi yapan), hesap durum değişikliğinde tarihçe kuralı, mutabakat kararı, dönem sınırı, retry sınıflandırması, DTO doğrulama (tutar regex'i, tarih/tutar aralığı, sort ve saat dilimi whitelist'i), hata filtresi, şifre hash'i, rapor oranları | Jest, mock repository |
+| e2e (111) | Gerçek HTTP + gerçek PostgreSQL 16 + gerçek migration'lar (trigger ve CHECK dahil): para hareketleri, geçmiş ve sistem geneli arama, işlem sonrası bakiye, raporlar (saat dilimi, boş dönemler), mutabakat, denetim izi, auth, rate limit, helmet, CORS, OpenAPI dokümanının üretilmesi | Testcontainers, Supertest |
 | Eşzamanlılık | 100 paralel transfer, 50 paralel çekim, 10 paralel aynı-anahtar isteği (bkz. README) | e2e |
 
 - e2e testleri auth'u kapatmaz, imzalı token ile çağırır. Rate limit ayrı bir uygulama örneğinde test edilir.
 - Testler deterministiktir: rastgele veri yerine sabit desenler, her suite başında `TRUNCATE`.
 - **Mutasyon kontrolü:** `FOR NO KEY UPDATE` koddan kaldırıldığında eşzamanlılık testlerinden ikisinin kırıldığı
   doğrulandı. Yani testler gerçekten race condition'ı yakalıyor.
-- Kapsam: e2e %98,9 satır / %85 branch. Unit %45, çünkü controller ve repository'ler bilerek gerçek DB'ye karşı test ediliyor.
+- Kapsam: e2e %98,6 satır / %84,5 branch. Unit %48, çünkü controller ve repository'ler bilerek gerçek DB'ye karşı test ediliyor.
 
 ## 9. Performans ve yük testi
 
