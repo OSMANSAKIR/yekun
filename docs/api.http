@@ -1,0 +1,153 @@
+### Yekûn API — request collection
+### Works with the VS Code "REST Client" extension and JetBrains HTTP Client.
+### Run "login" first; the token is reused by every other request.
+
+@baseUrl = http://localhost:3000
+@api = {{baseUrl}}/api/v1
+@ayseTry = aaaaaaaa-0000-4000-8000-000000000001
+@ayseUsd = aaaaaaaa-0000-4000-8000-000000000002
+@mehmetTry = aaaaaaaa-0000-4000-8000-000000000003
+@elifPassive = aaaaaaaa-0000-4000-8000-000000000004
+@ayse = 11111111-1111-4111-8111-111111111111
+
+### Health (public)
+GET {{baseUrl}}/health
+
+### Login
+# @name login
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "demo", "password": "Demo123!" }
+
+@token = {{login.response.body.accessToken}}
+
+# ---------------------------------------------------------------- customers
+
+### Create customer
+# @name createCustomer
+POST {{api}}/customers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Zeynep Çelik", "email": "zeynep.celik@example.com", "nationalId": "40000000404", "phone": "+905553334455" }
+
+### List customers (paginated)
+GET {{api}}/customers?page=1&size=20
+Authorization: Bearer {{token}}
+
+### Get customer
+GET {{api}}/customers/{{ayse}}
+Authorization: Bearer {{token}}
+
+### Update customer (national id is immutable)
+PATCH {{api}}/customers/{{ayse}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "phone": "+905559998877" }
+
+# ---------------------------------------------------------------- accounts
+
+### Open account
+POST {{api}}/customers/{{createCustomer.response.body.id}}/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "currency": "TRY" }
+
+### Accounts of a customer
+GET {{api}}/customers/{{ayse}}/accounts
+Authorization: Bearer {{token}}
+
+### Account details and balance
+GET {{api}}/accounts/{{ayseTry}}
+Authorization: Bearer {{token}}
+
+### Passivate / activate account
+PATCH {{api}}/accounts/{{elifPassive}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "PASSIVE" }
+
+# ---------------------------------------------------------------- money movements
+
+### Deposit
+POST {{api}}/transactions/deposits
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "accountId": "{{ayseTry}}", "amount": "500.00" }
+
+### Withdraw
+POST {{api}}/transactions/withdrawals
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "accountId": "{{ayseTry}}", "amount": "120.50" }
+
+### Transfer with Idempotency-Key (send twice: second response is 200 + Idempotent-Replayed: true)
+# @name transfer
+POST {{api}}/transactions/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: demo-transfer-0001
+
+{ "sourceAccountId": "{{ayseTry}}", "targetAccountId": "{{mehmetTry}}", "amount": "250.75" }
+
+### Transaction detail with ledger lines
+GET {{api}}/transactions/{{transfer.response.body.id}}
+Authorization: Bearer {{token}}
+
+### 422 INSUFFICIENT_BALANCE (recorded as FAILED)
+POST {{api}}/transactions/withdrawals
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "accountId": "{{ayseUsd}}", "amount": "999999" }
+
+### 422 CURRENCY_MISMATCH
+POST {{api}}/transactions/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "sourceAccountId": "{{ayseTry}}", "targetAccountId": "{{ayseUsd}}", "amount": "1" }
+
+### 422 ACCOUNT_NOT_ACTIVE
+POST {{api}}/transactions/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "sourceAccountId": "{{ayseTry}}", "targetAccountId": "{{elifPassive}}", "amount": "1" }
+
+### 400 VALIDATION_ERROR (amount must be a string with max 4 decimals)
+POST {{api}}/transactions/deposits
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "accountId": "{{ayseTry}}", "amount": 10.12345 }
+
+# ---------------------------------------------------------------- history
+
+### Account history: filters, sorting, pagination
+GET {{api}}/accounts/{{ayseTry}}/transactions?from=2026-01-01&to=2027-01-01&type=TRANSFER&minAmount=1&maxAmount=10000&sort=amount,desc&page=1&size=20
+Authorization: Bearer {{token}}
+
+# ---------------------------------------------------------------- reports
+
+### Summary: money in / out per currency
+GET {{api}}/reports/summary?from=2026-11-01&to=2027-01-01
+Authorization: Bearer {{token}}
+
+### Periodic: daily | weekly | monthly
+GET {{api}}/reports/periodic?period=weekly
+Authorization: Bearer {{token}}
+
+### Account movement report
+GET {{api}}/reports/accounts/{{ayseTry}}?from=2026-11-01
+Authorization: Bearer {{token}}
+
+### Success vs. failure statistics
+GET {{api}}/reports/status-stats
+Authorization: Bearer {{token}}
