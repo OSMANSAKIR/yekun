@@ -41,3 +41,18 @@ export interface FailureReasonRow {
   failureReason: string;
   count: number;
 }
+
+/** Stored balances of one currency compared with the balances rebuilt from the ledger. */
+export interface ReconciliationRow {
+  currency: string;
+  totalBalance: Prisma.Decimal;
+  ledgerBalance: Prisma.Decimal;
+  difference: Prisma.Decimal;
+  mismatchedAccounts: number;
+  activeAccounts: number;
+  passiveAccounts: number;
+}
+
+export interface CurrencyReconciliation extends ReconciliationRow {
+  balanced: boolean;
+}

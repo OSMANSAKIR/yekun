@@ -9,6 +9,7 @@ import type {
   HistoryFilters,
   Page,
   PeriodicReport,
+  ReconciliationReport,
   StatusStatistics,
   SummaryReport,
   Transaction,
@@ -98,6 +99,13 @@ export const useStatusStatistics = (range: DateRange = {}) =>
   useQuery({
     queryKey: ['reports', 'status', range],
     queryFn: () => apiRequest<StatusStatistics>(`/reports/status-stats${toQuery(rangeQuery(range))}`),
+    refetchInterval: LIVE_REFRESH_MS,
+  });
+
+export const useReconciliation = () =>
+  useQuery({
+    queryKey: ['reports', 'reconciliation'],
+    queryFn: () => apiRequest<ReconciliationReport>('/reports/reconciliation'),
     refetchInterval: LIVE_REFRESH_MS,
   });
 

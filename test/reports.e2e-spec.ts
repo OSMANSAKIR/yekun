@@ -226,4 +226,66 @@ describe('Reports (e2e)', () => {
       ],
     });
   });
+
+  describe('reconciliation', () => {
+    it('detects balances that do not match the ledger', async () => {
+      // The fixture above writes ledger lines directly, so the stored balances are still 0.
+      expect(await report('reconciliation')).toMatchObject({
+        balanced: false,
+        currencies: [
+          {
+            currency: 'TRY',
+            totalBalance: '0.0000',
+            ledgerBalance: '1400.0000',
+            difference: '-1400.0000',
+            mismatchedAccounts: 2,
+            balanced: false,
+          },
+          { currency: 'USD', difference: '-50.0000', mismatchedAccounts: 1, balanced: false },
+        ],
+      });
+    });
+
+    describe('after money moved through the API', () => {
+      beforeAll(async () => {
+        await resetDatabase(app.get(PrismaService));
+        const lira = await openAccount(app, { initialBalance: '1000.00' });
+        const otherLira = await openAccount(app, { initialBalance: '250.50' });
+        const dollars = await openAccount(app, { currency: 'USD', initialBalance: '40' });
+        const transfer = (sourceAccountId: string, targetAccountId: string, amount: string) =>
+          authorizedApi(app)
+            .post('/api/v1/transactions/transfers')
+            .send({ sourceAccountId, targetAccountId, amount });
+
+        await transfer(lira, otherLira, '300.25').expect(201);
+        await transfer(otherLira, lira, '100').expect(201);
+        // Rejected attempts are recorded as FAILED and must not leave ledger lines behind.
+        await transfer(lira, otherLira, '5000').expect(422);
+        await transfer(lira, dollars, '1').expect(422);
+        await authorizedApi(app)
+          .post('/api/v1/transactions/withdrawals')
+          .send({ accountId: dollars, amount: '15.5' })
+          .expect(201);
+      });
+
+      it('finds every balance equal to its ledger lines', async () => {
+        expect(await report('reconciliation')).toMatchObject({
+          balanced: true,
+          currencies: [
+            {
+              currency: 'TRY',
+              totalBalance: '1250.5000',
+              ledgerBalance: '1250.5000',
+              difference: '0.0000',
+              mismatchedAccounts: 0,
+              activeAccounts: 2,
+              passiveAccounts: 0,
+              balanced: true,
+            },
+            { currency: 'USD', totalBalance: '24.5000', difference: '0.0000', balanced: true },
+          ],
+        });
+      });
+    });
+  });
 });

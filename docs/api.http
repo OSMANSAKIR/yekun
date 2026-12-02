@@ -151,3 +151,7 @@ Authorization: Bearer {{token}}
 ### Success vs. failure statistics
 GET {{api}}/reports/status-stats
 Authorization: Bearer {{token}}
+
+### Reconciliation: stored balances vs. ledger per currency (difference "0.0000" = consistent)
+GET {{api}}/reports/reconciliation
+Authorization: Bearer {{token}}

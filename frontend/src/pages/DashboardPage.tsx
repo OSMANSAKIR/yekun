@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { usePeriodicReport, useStatusStatistics, useSummaryReport } from '../api/hooks';
-import type { CurrencyFlow, PeriodBucket } from '../api/types';
+import { usePeriodicReport, useReconciliation, useStatusStatistics, useSummaryReport } from '../api/hooks';
+import type { CurrencyFlow, CurrencyReconciliation, PeriodBucket } from '../api/types';
 import { BarChart, Donut, LineChart, type Series } from '../components/charts';
 import { PageHeader } from '../components/Layout';
 import { Badge, Card, EmptyState, ErrorAlert, Loading, Segmented } from '../components/ui';
@@ -35,6 +35,7 @@ export function DashboardPage() {
         actions={<Segmented label="Dönem" options={PERIODS} value={period} onChange={setPeriod} />}
       />
       <div className="space-y-6">
+        <ReconciliationCards />
         {summary.isPending ? <Loading /> : summary.error ? <ErrorAlert error={summary.error} /> : summary.data.currencies.length === 0 ? (
           <Card><EmptyState>Henüz başarılı bir işlem yok.</EmptyState></Card>
         ) : (
@@ -46,6 +47,47 @@ export function DashboardPage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Point-in-time check, independent of the date range: stored balances against the ledger. */
+function ReconciliationCards() {
+  const { data, isPending, error } = useReconciliation();
+  if (isPending) return <Loading />;
+  if (error) return <ErrorAlert error={error} />;
+  const currencies = [...data.currencies].sort((a, b) => byCurrencyOrder(a.currency, b.currency));
+  return (
+    <section aria-label="Mutabakat">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {currencies.map((row) => <ReconciliationCard key={row.currency} row={row} />)}
+      </div>
+    </section>
+  );
+}
+
+function ReconciliationCard({ row }: { row: CurrencyReconciliation }) {
+  const { currency } = row;
+  return (
+    <div className={`rounded-2xl bg-white p-5 shadow-sm ring-1 ${row.balanced ? 'ring-cream-200' : 'ring-2 ring-rose-400'}`}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs font-medium text-stone-500">Sistemdeki toplam bakiye · {currency}</p>
+        {row.balanced ? (
+          <Badge tone="green">✓ Mutabakat tamam</Badge>
+        ) : (
+          <Badge tone="red">Fark: {formatMoney(row.difference, currency)}</Badge>
+        )}
+      </div>
+      <p className="mt-1 truncate text-2xl font-semibold tracking-tight text-brand-900 tabular" title={formatMoney(row.totalBalance, currency)}>
+        {formatMoney(row.totalBalance, currency)}
+      </p>
+      <dl className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-stone-500 tabular">
+        <div className="flex gap-1.5"><dt>Ledger toplamı</dt><dd className="font-medium text-stone-700">{formatMoney(row.ledgerBalance, currency)}</dd></div>
+        <div className="flex gap-1.5"><dt>Hesaplar</dt><dd className="font-medium text-stone-700">{row.activeAccounts} aktif · {row.passiveAccounts} pasif</dd></div>
+      </dl>
+      {row.mismatchedAccounts > 0 && (
+        <p className="mt-2 text-xs font-medium text-rose-700">{row.mismatchedAccounts} hesabın bakiyesi kendi ledger kayıtlarıyla uyuşmuyor.</p>
+      )}
+    </div>
   );
 }
 

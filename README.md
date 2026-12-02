@@ -139,6 +139,7 @@ Para tutarları **string** olarak alınır ve döner (`"250.75"` → `"250.7500"
 | GET | `/reports/periodic?period=daily\|weekly\|monthly` | Dönemsel rapor |
 | GET | `/reports/accounts/{id}` | Hesap hareket raporu (açılış/kapanış bakiyesi) |
 | GET | `/reports/status-stats` | Başarılı/başarısız istatistikleri |
+| GET | `/reports/reconciliation` | Mutabakat: para birimi bazında hesap bakiyeleri toplamı ile ledger toplamı, fark ve uyuşmayan hesap sayısı |
 
 ### Hata formatı
 

@@ -117,3 +117,20 @@ export interface HistoryFilters {
   page: number;
   size: number;
 }
+
+export interface CurrencyReconciliation {
+  currency: string;
+  totalBalance: string;
+  ledgerBalance: string;
+  difference: string;
+  mismatchedAccounts: number;
+  activeAccounts: number;
+  passiveAccounts: number;
+  balanced: boolean;
+}
+
+export interface ReconciliationReport {
+  checkedAt: string;
+  balanced: boolean;
+  currencies: CurrencyReconciliation[];
+}

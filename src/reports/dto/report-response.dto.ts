@@ -3,6 +3,7 @@ import { formatMoney } from '../../common/money/money';
 import {
   AccountMovementRow,
   CurrencyFlowRow,
+  CurrencyReconciliation,
   FailureReasonRow,
   PeriodFlowRow,
   ReportRange,
@@ -167,6 +168,52 @@ export class StatusStatisticsDto extends ReportRangeDto {
       failureRate: rate(failed),
       byType,
       failureReasons,
+    };
+  }
+}
+
+export class CurrencyReconciliationDto {
+  /** @example 'TRY' */
+  currency!: string;
+  /** Sum of the stored account balances. @example '16000.0000' */
+  totalBalance!: string;
+  /** The same total rebuilt from ledger lines (credits - debits). @example '16000.0000' */
+  ledgerBalance!: string;
+  /** totalBalance - ledgerBalance; '0.0000' when consistent. @example '0.0000' */
+  difference!: string;
+  /** Accounts whose stored balance differs from their own ledger lines. @example 0 */
+  mismatchedAccounts!: number;
+  activeAccounts!: number;
+  passiveAccounts!: number;
+  /** No difference in the total and in every single account. */
+  balanced!: boolean;
+
+  static from(this: void, row: CurrencyReconciliation): CurrencyReconciliationDto {
+    return {
+      currency: row.currency,
+      totalBalance: formatMoney(row.totalBalance),
+      ledgerBalance: formatMoney(row.ledgerBalance),
+      difference: formatMoney(row.difference),
+      mismatchedAccounts: row.mismatchedAccounts,
+      activeAccounts: row.activeAccounts,
+      passiveAccounts: row.passiveAccounts,
+      balanced: row.balanced,
+    };
+  }
+}
+
+export class ReconciliationReportDto {
+  /** Balances are a point-in-time snapshot; this is that point. */
+  checkedAt!: Date;
+  /** True when every currency is balanced. */
+  balanced!: boolean;
+  currencies!: CurrencyReconciliationDto[];
+
+  static from(this: void, rows: CurrencyReconciliation[]): ReconciliationReportDto {
+    return {
+      checkedAt: new Date(),
+      balanced: rows.every((row) => row.balanced),
+      currencies: rows.map(CurrencyReconciliationDto.from),
     };
   }
 }

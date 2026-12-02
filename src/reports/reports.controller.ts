@@ -11,6 +11,7 @@ import { PeriodicReportQueryDto } from './dto/periodic-report-query.dto';
 import {
   AccountReportDto,
   PeriodicReportDto,
+  ReconciliationReportDto,
   StatusStatisticsDto,
   SummaryReportDto,
 } from './dto/report-response.dto';
@@ -44,6 +45,15 @@ export class ReportsController {
   ): Promise<AccountReportDto> {
     const { account, movement } = await this.reportsService.accountMovement(accountId, range);
     return AccountReportDto.from(account, range, movement);
+  }
+
+  @Get('reconciliation')
+  @ApiOkResponse({
+    type: ReconciliationReportDto,
+    description: 'Stored account balances compared with the ledger, per currency',
+  })
+  async reconciliation(): Promise<ReconciliationReportDto> {
+    return ReconciliationReportDto.from(await this.reportsService.reconciliation());
   }
 
   @Get('status-stats')

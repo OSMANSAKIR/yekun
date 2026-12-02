@@ -7,6 +7,7 @@ import {
   FailureReasonRow,
   PeriodFlowRow,
   PeriodUnit,
+  ReconciliationRow,
   ReportRange,
   StatusCountsRow,
 } from './report.types';
@@ -29,6 +30,9 @@ const inRange = (column: Prisma.Sql, range: ReportRange) => Prisma.sql`
   AND ${column} < COALESCE(${range.to ?? null}::timestamptz, 'infinity')`;
 
 const createdAt = Prisma.sql`created_at`;
+
+/** A ledger line's effect on its account's balance. */
+const SIGNED_AMOUNT = Prisma.sql`CASE direction WHEN 'CREDIT' THEN amount ELSE -amount END`;
 
 @Injectable()
 export class ReportsRepository {
@@ -59,10 +63,9 @@ export class ReportsRepository {
    * balance_after of the "last" line, which would depend on ordering ties between timestamps.
    */
   async accountMovement(accountId: string, range: ReportRange): Promise<AccountMovementRow> {
-    const signedAmount = Prisma.sql`CASE direction WHEN 'CREDIT' THEN amount ELSE -amount END`;
     const [row] = await this.prisma.$queryRaw<AccountMovementRow[]>`
       SELECT
-        COALESCE(SUM(${signedAmount}) FILTER (
+        COALESCE(SUM(${SIGNED_AMOUNT}) FILTER (
           WHERE created_at < COALESCE(${range.from ?? null}::timestamptz, '-infinity')), 0) AS "openingBalance",
         COALESCE(SUM(amount) FILTER (WHERE direction = 'CREDIT' AND ${inRange(createdAt, range)}), 0) AS "totalIn",
         COALESCE(SUM(amount) FILTER (WHERE direction = 'DEBIT' AND ${inRange(createdAt, range)}), 0) AS "totalOut",
@@ -72,6 +75,30 @@ export class ReportsRepository {
       WHERE account_id = ${accountId}::uuid
         AND created_at < COALESCE(${range.to ?? null}::timestamptz, 'infinity')`;
     return row;
+  }
+
+  /**
+   * Stored balances against the ledger, per currency, in one statement: a single snapshot, so a
+   * transfer committing meanwhile is either fully counted or not at all. Comparing every account
+   * (mismatchedAccounts) also catches errors that cancel each other out in the currency total.
+   */
+  reconciliation(): Promise<ReconciliationRow[]> {
+    return this.prisma.$queryRaw<ReconciliationRow[]>`
+      SELECT a.currency,
+             SUM(a.balance) AS "totalBalance",
+             COALESCE(SUM(l.balance), 0) AS "ledgerBalance",
+             SUM(a.balance) - COALESCE(SUM(l.balance), 0) AS difference,
+             (COUNT(*) FILTER (WHERE a.balance <> COALESCE(l.balance, 0)))::int AS "mismatchedAccounts",
+             (COUNT(*) FILTER (WHERE a.status = 'ACTIVE'))::int AS "activeAccounts",
+             (COUNT(*) FILTER (WHERE a.status = 'PASSIVE'))::int AS "passiveAccounts"
+      FROM accounts a
+      LEFT JOIN (
+        SELECT account_id, SUM(${SIGNED_AMOUNT}) AS balance
+        FROM ledger_entries
+        GROUP BY account_id
+      ) l ON l.account_id = a.id
+      GROUP BY a.currency
+      ORDER BY a.currency`;
   }
 
   async statusStatistics(
