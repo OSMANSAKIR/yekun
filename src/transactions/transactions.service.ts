@@ -17,6 +17,7 @@ const PROCESSING_ERROR = 'PROCESSING_ERROR';
 interface Operation {
   amount: Prisma.Decimal;
   idempotencyKey?: string;
+  performedBy: string;
 }
 
 @Injectable()

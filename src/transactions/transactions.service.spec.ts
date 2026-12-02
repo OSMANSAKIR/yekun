@@ -12,6 +12,7 @@ import { TransactionsService } from './transactions.service';
 
 const SOURCE = 'aaaaaaaa-0000-4000-8000-000000000001';
 const TARGET = 'aaaaaaaa-0000-4000-8000-000000000002';
+const OPERATOR = 'dddddddd-0000-4000-8000-000000000001';
 const amount = new Prisma.Decimal('10.00');
 
 const transaction = (overrides: Partial<Transaction> = {}): Transaction => ({
@@ -27,6 +28,7 @@ const transaction = (overrides: Partial<Transaction> = {}): Transaction => ({
   idempotencyKey: 'key-1',
   createdAt: new Date(),
   completedAt: null,
+  performedBy: OPERATOR,
   ...overrides,
 });
 
@@ -44,7 +46,12 @@ describe('TransactionsService', () => {
   let repository: jest.Mocked<TransactionsRepository>;
   let accountsService: jest.Mocked<AccountsService>;
   let service: TransactionsService;
-  const transferRequest = { sourceAccountId: SOURCE, targetAccountId: TARGET, amount };
+  const transferRequest = {
+    sourceAccountId: SOURCE,
+    targetAccountId: TARGET,
+    amount,
+    performedBy: OPERATOR,
+  };
 
   beforeEach(() => {
     repository = {
@@ -59,7 +66,7 @@ describe('TransactionsService', () => {
     service = new TransactionsService(repository, accountsService);
   });
 
-  it('records the attempt as PENDING in the source currency, then settles it', async () => {
+  it('records the attempt as PENDING in the source currency with its operator, then settles it', async () => {
     const settled = transaction({ status: TransactionStatus.SUCCESS });
     repository.settle.mockResolvedValue(settled);
 
@@ -68,7 +75,11 @@ describe('TransactionsService', () => {
       replayed: false,
     });
     expect(repository.createPending).toHaveBeenCalledWith(
-      expect.objectContaining({ type: TransactionType.TRANSFER, currency: 'TRY' }),
+      expect.objectContaining({
+        type: TransactionType.TRANSFER,
+        currency: 'TRY',
+        performedBy: OPERATOR,
+      }),
     );
   });
 

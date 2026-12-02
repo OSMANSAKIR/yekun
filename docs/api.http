@@ -64,12 +64,16 @@ Authorization: Bearer {{token}}
 GET {{api}}/accounts/{{ayseTry}}
 Authorization: Bearer {{token}}
 
-### Passivate / activate account
+### Passivate / activate account (a real change is written to the status history with the operator)
 PATCH {{api}}/accounts/{{elifPassive}}/status
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "PASSIVE" }
+
+### Status history of an account (who changed what, newest first)
+GET {{api}}/accounts/{{elifPassive}}/status-history?page=1&size=20
+Authorization: Bearer {{token}}
 
 # ---------------------------------------------------------------- money movements
 

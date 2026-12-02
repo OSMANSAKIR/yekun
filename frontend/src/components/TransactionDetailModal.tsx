@@ -17,6 +17,10 @@ export function TransactionDetailModal({ transactionId, onClose }: { transaction
               <p className="font-mono text-sm text-stone-500">{data.referenceNo}</p>
               <p className="mt-1 text-2xl font-semibold tabular">{formatMoney(data.amount, data.currency)}</p>
               <p className="text-sm text-stone-500">{TYPE_LABELS[data.type]} · {formatDateTime(data.createdAt)}</p>
+              <p className="text-sm text-stone-500">
+                İşlemi yapan:{' '}
+                {data.performedBy ? <span className="font-medium text-brand-900">{data.performedBy.username}</span> : '— (demo veri)'}
+              </p>
             </div>
             <Badge tone={data.status === 'SUCCESS' ? 'green' : data.status === 'FAILED' ? 'red' : 'amber'}>{STATUS_LABELS[data.status]}</Badge>
           </div>

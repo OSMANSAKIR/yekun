@@ -129,7 +129,8 @@ Para tutarları **string** olarak alınır ve döner (`"250.75"` → `"250.7500"
 | GET · PATCH | `/customers/{id}` | Detay · güncelle (TC kimlik no değişmez) |
 | POST · GET | `/customers/{customerId}/accounts` | Hesap aç · müşterinin hesapları |
 | GET | `/accounts/{id}` | Hesap detayı ve güncel bakiye |
-| PATCH | `/accounts/{id}/status` | `ACTIVE` ↔ `PASSIVE` |
+| PATCH | `/accounts/{id}/status` | `ACTIVE` ↔ `PASSIVE`; gerçek bir değişiklik, yapan kullanıcıyla durum geçmişine yazılır |
+| GET | `/accounts/{id}/status-history` | Hesabın durum geçmişi (sayfalı, en yeni önce): eski → yeni durum, kim, ne zaman |
 | POST | `/transactions/deposits` | Para yatırma |
 | POST | `/transactions/withdrawals` | Para çekme |
 | POST | `/transactions/transfers` | İki hesap arası transfer |

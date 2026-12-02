@@ -40,11 +40,15 @@ erDiagram
   accounts ||--o{ transactions : "source / target"
   transactions ||--o{ ledger_entries : "1 (deposit/withdrawal) veya 2 (transfer)"
   accounts ||--o{ ledger_entries : ""
+  accounts ||--o{ account_status_history : ""
+  users ||--o{ transactions : "performed_by"
+  users ||--o{ account_status_history : "changed_by"
   customers { uuid id PK; varchar email UK; char11 national_id UK }
   accounts { uuid id PK; varchar account_number UK; char3 currency; numeric19_4 balance "CHECK >= 0"; enum status }
   transactions { uuid id PK; varchar reference_no UK; enum type; enum status; numeric19_4 amount "CHECK > 0"; varchar idempotency_key UK; varchar failure_reason }
   ledger_entries { uuid id PK; enum direction; numeric19_4 amount; numeric19_4 balance_after }
   users { uuid id PK; varchar username UK; varchar password_hash }
+  account_status_history { uuid id PK; enum old_status; enum new_status; timestamptz changed_at }
 ```
 
 - **`transactions`**: her deneme (başarılı, başarısız, bekleyen) bir satırdır. `reference_no` (`TRX-20261202-00000042`) bir
@@ -52,6 +56,13 @@ erDiagram
 - **`ledger_entries`** (çift taraflı kayıt): her başarılı hareket için hesap başına bir satır. Transferde kaynağa DEBIT,
   hedefe CREDIT yazılır ve satır, hareketten hemen sonraki bakiyeyi (`balance_after`) taşır. Böylece
   `bakiye = Σ CREDIT − Σ DEBIT` her an denetlenebilir. Eşzamanlılık testleri tam olarak bunu doğrular.
+- **Denetim izi:** `transactions.performed_by` işlemi isteyen operatörü (JWT `sub`) tutar ve yalnızca INSERT anında
+  yazılır. Başarısız deneme aynı satır güncellenerek kaydedildiği için kimin denediği de korunur. Idempotent tekrar orijinal
+  satırı döndürür, `performed_by` değişmez. Hesap durum değişiklikleri `account_status_history` tablosuna eski → yeni durum,
+  kim ve ne zaman olarak yazılır. Durum güncellemesi ve tarihçe satırı aynı DB transaction'ında, hesap satırı
+  `FOR NO KEY UPDATE` ile kilitlenerek yazılır. Bu, settle'ın aldığı kilitle aynıdır: aynı hesaptaki bir transfer ile durum
+  değişikliği sıraya girer, transfer ya pasifleştirmeden önce tamamlanır ya da hesabı PASSIVE görür. Durum zaten istenen
+  değerdeyse hiçbir şey yazılmaz. Seed verisinde `performed_by` NULL'dır.
 - **Neden `version` kolonu yok?** Kilitleme pesimistik (`FOR NO KEY UPDATE`). Optimistik kilitleme için kullanılacak bir
   `version` kolonu hiç okunmayacağı için ölü kod olurdu.
 
@@ -66,7 +77,8 @@ Kodda bir hata olsa bile veritabanı tutarsız durumu kabul etmez:
 | `failure_reason` yalnızca FAILED işlemde, `completed_at` yalnızca sonuçlanmış işlemde dolu olabilir | CHECK |
 | Para birimi `^[A-Z]{3}$`, TC kimlik no `^[0-9]{11}$` | CHECK |
 | **Geçmiş silinemez:** `transactions` için DELETE ve `ledger_entries` için UPDATE/DELETE reddedilir | `…_append_only_history` (trigger) |
-| Bir işlem yalnızca **bir kez** PENDING → SUCCESS/FAILED olabilir; o sırada da yalnızca `status`, `failure_reason`, `completed_at` değişebilir | `guard_transaction_update()` |
+| Bir işlem yalnızca **bir kez** PENDING → SUCCESS/FAILED olabilir; o sırada da yalnızca `status`, `failure_reason`, `completed_at` değişebilir (`performed_by` dahil diğer her şey sabit) | `guard_transaction_update()` |
+| **Durum tarihçesi silinemez ve değiştirilemez**; bir tarihçe satırı gerçek bir değişiklik olmalıdır (`old_status <> new_status`) | `…_audit_trail` (trigger + CHECK) |
 
 Trigger'lar satır düzeyinde olduğu için `TRUNCATE`'i durdurmaz. Testler temizliği bu sayede yapabilir. Production'da
 uygulamanın DB kullanıcısına `TRUNCATE`/`DELETE` yetkisi verilmemelidir (rol ayrımı, §10).
@@ -224,6 +236,9 @@ Her ikisinin kalıcı çözümü, günlük ön-hesaplanmış özet tablosudur (�
 - **Şifreler** Node'un yerleşik `scrypt`'i ile (memory-hard, tuzlu) saklanır; karşılaştırma `timingSafeEqual` ile sabit sürede
   yapılır. Kullanıcı yoksa da sahte bir hash'e karşı scrypt çalıştırılır. Böylece cevap süresi ve hata kodu
   (`INVALID_CREDENTIALS`) kullanıcı adının var olup olmadığını sızdırmaz.
+- **Kim yaptı bilgisi token'dan gelir:** guard doğruladığı JWT payload'ını isteğe koyar, `@CurrentUser()` decorator'ı onu
+  controller'a verir ve controller kullanıcı id'sini servise düz bir parametre olarak geçirir. Servisler HTTP isteğini görmez.
+  Kimlik istemcinin gönderdiği bir alandan değil, imzalı token'dan alınır; bu yüzden bir operatör başkası adına işlem kaydedemez.
 - **Passport kullanılmadı:** tek bir Bearer stratejisi için 3 ek paket yerine 20 satırlık okunabilir bir guard yeterli.
 - **Rate limit:** önce throttler, sonra auth çalışır. Global limit IP başına 100 istek/dakika, login için 5 deneme/dakika (brute force).
 - **Girdi doğrulama:** global `ValidationPipe` ile `whitelist` + `forbidNonWhitelisted` (mass assignment'a karşı), sıralama
@@ -313,8 +328,6 @@ Kapsam dışında kaldığı veya zamana sığmadığı için yapılmayan, ama s
 - **Tüm sistemin işlem akışı:** `GET /transactions?status&type&from&to&referenceNo&page&size` ve panelde "İşlemler" sayfası
   (son başarısız işlemler, referans numarasıyla arama). `transactions(created_at)` index'i kullanılır, `size` üst sınırı (100)
   uygulanır. Bugün geçmiş yalnızca hesap bazında listeleniyor.
-- **Denetim izi:** bir migration ile `transactions.performed_by` alanı (JWT `sub`) ve hesap durum değişiklikleri için ayrı,
-  append-only bir `account_status_history` tablosu. Böylece "bu hesabı kim, ne zaman pasife aldı?" sorusu cevaplanır.
 - **Grafikte boş dönemler:** periodic rapor bugün yalnızca hareket olan dönemleri döndürüyor; panel boşlukları istemcide sıfırla
   dolduruyor. `generate_series` ile boş dönemleri SQL'de üretmek, her istemcinin aynı işi tekrar yapmasını önler.
 - **Geçmiş tablosunda "İşlem sonrası bakiye" sütunu:** ledger'daki `balance_after` değeri geçmiş uç noktasına eklenip

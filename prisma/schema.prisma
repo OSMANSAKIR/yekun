@@ -46,18 +46,19 @@ model Customer {
 }
 
 model Account {
-  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountNumber String        @unique @map("account_number") @db.VarChar(34)
-  customerId    String        @map("customer_id") @db.Uuid
-  currency      String        @db.Char(3)
-  balance       Decimal       @default(0) @db.Decimal(19, 4)
-  status        AccountStatus @default(ACTIVE)
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  outgoing      Transaction[] @relation("SourceAccount")
-  incoming      Transaction[] @relation("TargetAccount")
+  id            String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountNumber String                @unique @map("account_number") @db.VarChar(34)
+  customerId    String                @map("customer_id") @db.Uuid
+  currency      String                @db.Char(3)
+  balance       Decimal               @default(0) @db.Decimal(19, 4)
+  status        AccountStatus         @default(ACTIVE)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  customer      Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  outgoing      Transaction[]         @relation("SourceAccount")
+  incoming      Transaction[]         @relation("TargetAccount")
   ledgerEntries LedgerEntry[]
+  statusChanges AccountStatusChange[]
 
   @@index([customerId])
   @@map("accounts")
@@ -76,6 +77,9 @@ model Transaction {
   idempotencyKey  String?           @unique @map("idempotency_key") @db.VarChar(64)
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   completedAt     DateTime?         @map("completed_at") @db.Timestamptz(3)
+  /// Operator (JWT subject) who requested it; written once on insert. NULL for seeded history.
+  performedBy     String?           @map("performed_by") @db.Uuid
+  performer       User?             @relation(fields: [performedBy], references: [id], onDelete: Restrict)
   sourceAccount   Account?          @relation("SourceAccount", fields: [sourceAccountId], references: [id], onDelete: Restrict)
   targetAccount   Account?          @relation("TargetAccount", fields: [targetAccountId], references: [id], onDelete: Restrict)
   ledgerEntries   LedgerEntry[]
@@ -105,10 +109,27 @@ model LedgerEntry {
 
 /// API operators who can sign in. Passwords are stored as scrypt hashes, never in plain text.
 model User {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  username     String   @unique @db.VarChar(50)
-  passwordHash String   @map("password_hash") @db.VarChar(255)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  id            String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  username      String                @unique @db.VarChar(50)
+  passwordHash  String                @map("password_hash") @db.VarChar(255)
+  createdAt     DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  transactions  Transaction[]
+  statusChanges AccountStatusChange[]
 
   @@map("users")
+}
+
+/// Append-only audit trail of account status changes: who changed what, and when.
+model AccountStatusChange {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId String        @map("account_id") @db.Uuid
+  oldStatus AccountStatus @map("old_status")
+  newStatus AccountStatus @map("new_status")
+  changedBy String        @map("changed_by") @db.Uuid
+  changedAt DateTime      @default(now()) @map("changed_at") @db.Timestamptz(3)
+  account   Account       @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  user      User          @relation(fields: [changedBy], references: [id], onDelete: Restrict)
+
+  @@index([accountId, changedAt(sort: Desc)])
+  @@map("account_status_history")
 }

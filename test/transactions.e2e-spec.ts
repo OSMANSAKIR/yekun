@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { App } from 'supertest/types';
+import { hashPassword } from '../src/auth/password-hasher';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { resetDatabase } from './setup/database';
 import { balanceOf, openAccount } from './setup/fixtures';
@@ -223,6 +225,55 @@ describe('Money movements (e2e)', () => {
         .set('Idempotency-Key', 'not valid!')
         .send({ accountId, amount: '1' })
         .expect(400);
+    });
+  });
+
+  describe('audit trail', () => {
+    it('records the logged-in operator as performedBy, on success, failure and replay', async () => {
+      const operator = await prisma.user.create({
+        data: { username: 'auditor', passwordHash: await hashPassword('Audit-pass1') },
+      });
+      const login = await request(app.getHttpServer())
+        .post('/api/v1/auth/login')
+        .send({ username: 'auditor', password: 'Audit-pass1' })
+        .expect(200);
+      const token = `Bearer ${(login.body as { accessToken: string }).accessToken}`;
+      const accountId = await openAccount(app);
+      const asOperator = (path: string, body: object, key: string) =>
+        request(app.getHttpServer())
+          .post(`/api/v1/transactions/${path}`)
+          .set('Authorization', token)
+          .set('Idempotency-Key', key)
+          .send(body);
+      const performerOf = async (id: string) =>
+        (
+          (await api().get(`/api/v1/transactions/${id}`).expect(200)).body as {
+            performedBy: unknown;
+          }
+        ).performedBy;
+
+      const deposit = await asOperator('deposits', { accountId, amount: '50' }, 'audit-1').expect(
+        201,
+      );
+      const failed = await asOperator(
+        'withdrawals',
+        { accountId, amount: '500' },
+        'audit-2',
+      ).expect(422);
+      // The same key replayed by another operator returns the original record unchanged.
+      await api()
+        .post('/api/v1/transactions/deposits')
+        .set('Idempotency-Key', 'audit-1')
+        .send({ accountId, amount: '50' })
+        .expect(200);
+
+      const expected = { id: operator.id, username: 'auditor' };
+      expect(await performerOf((deposit.body as TransactionBody).id)).toEqual(expected);
+      const failedRow = await prisma.transaction.findFirstOrThrow({
+        where: { sourceAccountId: accountId, status: 'FAILED' },
+      });
+      expect(failed.body).toMatchObject({ errorCode: 'INSUFFICIENT_BALANCE' });
+      expect(await performerOf(failedRow.id)).toEqual(expected);
     });
   });
 });

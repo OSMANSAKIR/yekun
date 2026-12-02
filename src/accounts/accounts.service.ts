@@ -8,7 +8,7 @@ import {
 } from '../common/pagination/pagination-query.dto';
 import { CustomersService } from '../customers/customers.service';
 import { generateAccountNumber } from './account-number';
-import { AccountsRepository } from './accounts.repository';
+import { AccountsRepository, StatusChangeWithUser } from './accounts.repository';
 
 @Injectable()
 export class AccountsService {
@@ -38,9 +38,25 @@ export class AccountsService {
     return this.accounts.findPageByCustomer(customerId, pageOffset(query), query.size);
   }
 
-  /** Idempotent: setting the current status again is a no-op. */
-  async changeStatus(id: string, status: AccountStatus): Promise<Account> {
-    const account = await this.getById(id);
-    return account.status === status ? account : this.accounts.updateStatus(id, status);
+  /**
+   * Idempotent: setting the current status again changes nothing and records no history. The decision is
+   * made on the locked row, so two concurrent requests cannot both record the same change.
+   */
+  async changeStatus(id: string, status: AccountStatus, changedBy: string): Promise<Account> {
+    const account = await this.accounts.changeStatus(id, (locked) =>
+      locked.status === status ? null : { newStatus: status, changedBy },
+    );
+    if (!account) {
+      throw new ResourceNotFoundException('Account', id);
+    }
+    return account;
+  }
+
+  async statusHistory(
+    id: string,
+    query: PaginationQueryDto,
+  ): Promise<PageResult<StatusChangeWithUser>> {
+    await this.getById(id);
+    return this.accounts.findStatusHistoryPage(id, pageOffset(query), query.size);
   }
 }

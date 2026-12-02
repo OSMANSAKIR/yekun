@@ -1,7 +1,7 @@
 import { Account, AccountStatus, Prisma } from '@prisma/client';
 import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception';
 import { CustomersService } from '../customers/customers.service';
-import { AccountsRepository } from './accounts.repository';
+import { AccountsRepository, StatusChange } from './accounts.repository';
 import { AccountsService } from './accounts.service';
 
 const account: Account = {
@@ -15,6 +15,8 @@ const account: Account = {
   updatedAt: new Date(),
 };
 
+const OPERATOR = 'dddddddd-0000-4000-8000-000000000001';
+
 describe('AccountsService', () => {
   let repository: jest.Mocked<AccountsRepository>;
   let customersService: jest.Mocked<CustomersService>;
@@ -25,7 +27,7 @@ describe('AccountsService', () => {
       create: jest.fn(),
       findById: jest.fn(),
       findPageByCustomer: jest.fn(),
-      updateStatus: jest.fn(),
+      changeStatus: jest.fn(),
     } as unknown as jest.Mocked<AccountsRepository>;
     customersService = { assertExists: jest.fn() } as unknown as jest.Mocked<CustomersService>;
     service = new AccountsService(repository, customersService);
@@ -62,20 +64,41 @@ describe('AccountsService', () => {
     });
   });
 
-  it('changes the status of an account', async () => {
-    repository.findById.mockResolvedValue(account);
-    repository.updateStatus.mockResolvedValue({ ...account, status: AccountStatus.PASSIVE });
+  describe('changeStatus', () => {
+    /** Runs the service's plan against `locked`, like the repository does under the row lock. */
+    const planFor = (locked: Account) => {
+      let planned: StatusChange | null | undefined;
+      repository.changeStatus.mockImplementation((_id, plan) => {
+        planned = plan(locked);
+        return Promise.resolve(planned ? { ...locked, status: planned.newStatus } : locked);
+      });
+      return () => planned;
+    };
 
-    const updated = await service.changeStatus(account.id, AccountStatus.PASSIVE);
+    it('records a history line with the operator when the status changes', async () => {
+      const planned = planFor(account);
 
-    expect(updated.status).toBe(AccountStatus.PASSIVE);
-    expect(repository.updateStatus).toHaveBeenCalledWith(account.id, AccountStatus.PASSIVE);
-  });
+      const updated = await service.changeStatus(account.id, AccountStatus.PASSIVE, OPERATOR);
 
-  it('treats setting the current status again as a no-op', async () => {
-    repository.findById.mockResolvedValue(account);
+      expect(updated.status).toBe(AccountStatus.PASSIVE);
+      expect(planned()).toEqual({ newStatus: AccountStatus.PASSIVE, changedBy: OPERATOR });
+    });
 
-    await expect(service.changeStatus(account.id, AccountStatus.ACTIVE)).resolves.toBe(account);
-    expect(repository.updateStatus).not.toHaveBeenCalled();
+    it('writes no history when the account already has that status', async () => {
+      const planned = planFor(account);
+
+      await expect(
+        service.changeStatus(account.id, AccountStatus.ACTIVE, OPERATOR),
+      ).resolves.toEqual(account);
+      expect(planned()).toBeNull();
+    });
+
+    it('throws ACCOUNT_NOT_FOUND for an unknown account', async () => {
+      repository.changeStatus.mockResolvedValue(null);
+
+      await expect(
+        service.changeStatus('missing', AccountStatus.PASSIVE, OPERATOR),
+      ).rejects.toMatchObject({ errorCode: 'ACCOUNT_NOT_FOUND' });
+    });
   });
 });

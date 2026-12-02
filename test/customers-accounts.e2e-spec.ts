@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { App } from 'supertest/types';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { resetDatabase } from './setup/database';
+import { E2E_USER, resetDatabase } from './setup/database';
 import { authorizedApi, createTestApp } from './setup/test-app';
 
 describe('Customers & accounts (e2e)', () => {
@@ -161,6 +161,34 @@ describe('Customers & accounts (e2e)', () => {
         .patch(`/api/v1/accounts/${accountId}/status`)
         .send({ status: 'CLOSED' })
         .expect(400);
+    });
+
+    it('records each real status change with its operator, newest first', async () => {
+      const setStatus = (status: string) =>
+        api().patch(`/api/v1/accounts/${accountId}/status`).send({ status }).expect(200);
+      await setStatus('ACTIVE');
+      await setStatus('ACTIVE'); // no change: no history line
+
+      const res = await api().get(`/api/v1/accounts/${accountId}/status-history`).expect(200);
+
+      expect(res.body).toMatchObject({
+        totalItems: 2,
+        items: [
+          { oldStatus: 'PASSIVE', newStatus: 'ACTIVE', changedBy: E2E_USER },
+          { oldStatus: 'ACTIVE', newStatus: 'PASSIVE', changedBy: E2E_USER },
+        ],
+      });
+    });
+
+    it('pages the status history and 404s for an unknown account', async () => {
+      const res = await api()
+        .get(`/api/v1/accounts/${accountId}/status-history?page=2&size=1`)
+        .expect(200);
+      expect(res.body).toMatchObject({ page: 2, size: 1, totalItems: 2, totalPages: 2 });
+
+      await api()
+        .get('/api/v1/accounts/00000000-0000-4000-8000-000000000000/status-history')
+        .expect(404);
     });
 
     it('returns 404 for an unknown account', async () => {

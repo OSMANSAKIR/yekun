@@ -51,8 +51,23 @@ export interface LedgerEntry {
   balanceAfter: string;
 }
 
+export interface UserSummary {
+  id: string;
+  username: string;
+}
+
 export interface TransactionDetail extends Transaction {
   ledgerEntries: LedgerEntry[];
+  /** null for seeded history, which no operator performed. */
+  performedBy: UserSummary | null;
+}
+
+export interface AccountStatusChange {
+  id: string;
+  oldStatus: AccountStatus;
+  newStatus: AccountStatus;
+  changedBy: UserSummary;
+  changedAt: string;
 }
 
 export interface CurrencyFlow {

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { useAccount, useChangeAccountStatus, useCustomer } from '../api/hooks';
 import { AccountStatement } from '../components/AccountStatement';
 import { HistoryTable } from '../components/HistoryTable';
+import { StatusHistory } from '../components/StatusHistory';
 import { PageHeader } from '../components/Layout';
 import { ConfirmDialog } from '../components/Modal';
 import { MoneyMovementForm } from '../components/MoneyMovementForm';
@@ -79,6 +80,7 @@ export function AccountPage() {
           )}
           <AccountStatement account={account} />
           <MoneyMovementForm account={account} />
+          <StatusHistory accountId={account.id} />
         </div>
         <div className="lg:col-span-2">
           <HistoryTable account={account} />

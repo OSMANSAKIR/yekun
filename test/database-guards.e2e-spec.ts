@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { resetDatabase } from './setup/database';
+import { E2E_USER, resetDatabase } from './setup/database';
 
 describe('Database guards (e2e)', () => {
   const prisma = new PrismaClient();
@@ -90,6 +90,45 @@ describe('Database guards (e2e)', () => {
     await expect(
       prisma.$executeRaw`DELETE FROM ledger_entries WHERE id = ${entry.id}::uuid`,
     ).rejects.toThrow(/append-only/);
+  });
+
+  it('rejects changing who performed a pending transaction', async () => {
+    const { id } = await createTransfer('PENDING');
+
+    await expect(
+      prisma.$executeRaw`UPDATE transactions SET performed_by = ${E2E_USER.id}::uuid WHERE id = ${id}::uuid`,
+    ).rejects.toThrow(/Only status, failure_reason and completed_at/);
+  });
+
+  it('rejects changing or deleting account status history', async () => {
+    const change = await prisma.accountStatusChange.create({
+      data: {
+        accountId: sourceId,
+        oldStatus: 'ACTIVE',
+        newStatus: 'PASSIVE',
+        changedBy: E2E_USER.id,
+      },
+    });
+
+    await expect(
+      prisma.$executeRaw`UPDATE account_status_history SET new_status = 'ACTIVE' WHERE id = ${change.id}::uuid`,
+    ).rejects.toThrow(/append-only/);
+    await expect(
+      prisma.$executeRaw`DELETE FROM account_status_history WHERE id = ${change.id}::uuid`,
+    ).rejects.toThrow(/append-only/);
+  });
+
+  it('rejects a status history line that changes nothing', async () => {
+    await expect(
+      prisma.accountStatusChange.create({
+        data: {
+          accountId: sourceId,
+          oldStatus: 'ACTIVE',
+          newStatus: 'ACTIVE',
+          changedBy: E2E_USER.id,
+        },
+      }),
+    ).rejects.toThrow(/account_status_history_real_change/);
   });
 
   it('rejects a negative balance', async () => {

@@ -12,6 +12,8 @@ export interface MoneyMovementRequest {
   sourceAccountId: string | null;
   targetAccountId: string | null;
   idempotencyKey?: string;
+  /** Id of the operator (JWT subject) who requested the movement. */
+  performedBy: string;
 }
 
 export interface TransactionResult {
@@ -45,5 +47,5 @@ export interface TransactionHistoryFilter {
 }
 
 export type TransactionWithLedger = Prisma.TransactionGetPayload<{
-  include: { ledgerEntries: true };
+  include: { ledgerEntries: true; performer: { select: { id: true; username: true } } };
 }>;

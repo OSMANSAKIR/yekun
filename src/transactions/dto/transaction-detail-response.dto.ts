@@ -1,4 +1,5 @@
 import { EntryDirection, LedgerEntry } from '@prisma/client';
+import { UserSummaryDto } from '../../auth/dto/user-summary.dto';
 import { formatMoney } from '../../common/money/money';
 import { TransactionWithLedger } from '../transaction.types';
 import { TransactionResponseDto } from './transaction-response.dto';
@@ -26,11 +27,14 @@ export class LedgerEntryResponseDto {
 export class TransactionDetailResponseDto extends TransactionResponseDto {
   /** Double-entry lines; empty for FAILED or PENDING transactions. */
   ledgerEntries!: LedgerEntryResponseDto[];
+  /** Operator who requested the movement; null for seeded history. */
+  performedBy!: UserSummaryDto | null;
 
   static fromDetail(this: void, transaction: TransactionWithLedger): TransactionDetailResponseDto {
     return {
       ...TransactionResponseDto.from(transaction),
       ledgerEntries: transaction.ledgerEntries.map(LedgerEntryResponseDto.from),
+      performedBy: transaction.performer,
     };
   }
 }

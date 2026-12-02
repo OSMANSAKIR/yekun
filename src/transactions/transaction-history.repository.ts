@@ -40,7 +40,10 @@ export class TransactionHistoryRepository {
   findByIdWithLedger(id: string): Promise<TransactionWithLedger | null> {
     return this.prisma.transaction.findUnique({
       where: { id },
-      include: { ledgerEntries: { orderBy: { direction: 'asc' } } },
+      include: {
+        ledgerEntries: { orderBy: { direction: 'asc' } },
+        performer: { select: { id: true, username: true } },
+      },
     });
   }
 }

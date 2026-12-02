@@ -9,6 +9,11 @@ export interface AccessTokenPayload {
   username: string;
 }
 
+/** A request that passed JwtAuthGuard carries the verified token payload. */
+export interface AuthenticatedRequest extends Request {
+  user?: AccessTokenPayload;
+}
+
 /** Registered globally; validates the `Authorization: Bearer <jwt>` header. */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -26,13 +31,13 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<Request>();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const [scheme, token] = request.header('authorization')?.split(' ') ?? [];
     if (scheme !== 'Bearer' || !token) {
       throw new UnauthorizedException('A Bearer access token is required');
     }
     try {
-      await this.jwtService.verifyAsync<AccessTokenPayload>(token);
+      request.user = await this.jwtService.verifyAsync<AccessTokenPayload>(token);
     } catch {
       throw new UnauthorizedException('The access token is invalid or expired');
     }

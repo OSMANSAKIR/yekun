@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Account, AccountStatus } from '@prisma/client';
+import { Account, AccountStatus, Prisma } from '@prisma/client';
 import { PageResult } from '../common/pagination/pagination-query.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -8,6 +8,15 @@ export interface NewAccount {
   currency: string;
   accountNumber: string;
 }
+
+export interface StatusChange {
+  newStatus: AccountStatus;
+  changedBy: string;
+}
+
+export type StatusChangeWithUser = Prisma.AccountStatusChangeGetPayload<{
+  include: { user: { select: { id: true; username: true } } };
+}>;
 
 @Injectable()
 export class AccountsRepository {
@@ -39,7 +48,55 @@ export class AccountsRepository {
     return { items, totalItems };
   }
 
-  updateStatus(id: string, status: AccountStatus): Promise<Account> {
-    return this.prisma.account.update({ where: { id }, data: { status } });
+  /**
+   * Locks the account row, lets `plan` decide on the locked (current) state and, if it returns a change,
+   * updates the status and appends the history line in the same transaction. Returns null for an unknown
+   * account. FOR NO KEY UPDATE is the lock settlement takes too, so a status change and a transfer on the
+   * same account queue up: a transfer either settles before passivation or sees PASSIVE.
+   */
+  changeStatus(
+    id: string,
+    plan: (locked: Account) => StatusChange | null,
+  ): Promise<Account | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const [row] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM accounts WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+      if (!row) {
+        return null;
+      }
+      const locked = await tx.account.findUniqueOrThrow({ where: { id } });
+      const change = plan(locked);
+      if (!change) {
+        return locked;
+      }
+      await tx.accountStatusChange.create({
+        data: {
+          accountId: id,
+          oldStatus: locked.status,
+          newStatus: change.newStatus,
+          changedBy: change.changedBy,
+        },
+      });
+      return tx.account.update({ where: { id }, data: { status: change.newStatus } });
+    });
+  }
+
+  async findStatusHistoryPage(
+    accountId: string,
+    skip: number,
+    take: number,
+  ): Promise<PageResult<StatusChangeWithUser>> {
+    const where = { accountId };
+    const [items, totalItems] = await this.prisma.$transaction([
+      this.prisma.accountStatusChange.findMany({
+        where,
+        skip,
+        take,
+        orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+        include: { user: { select: { id: true, username: true } } },
+      }),
+      this.prisma.accountStatusChange.count({ where }),
+    ]);
+    return { items, totalItems };
   }
 }

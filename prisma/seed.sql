@@ -3,8 +3,9 @@
 BEGIN;
 
 -- Demo operator: username "demo", password "Demo123!" (scrypt hash, see src/auth/password-hasher.ts)
-INSERT INTO users (username, password_hash) VALUES
-  ('demo', 'scrypt$3fc5576104b54cc4647097b09faef2e8$a92406428af4aaab1c8fcf124aea6574dce64b55203b889f9b971604ad30cfbeede8a0fcd271484da2603f0c3c60e6edb7e01898d89999d7afb61d66bc982ee3')
+-- Fixed id: tokens issued before a database rebuild keep pointing at the same operator.
+INSERT INTO users (id, username, password_hash) VALUES
+  ('dddddddd-0000-4000-8000-000000000001', 'demo', 'scrypt$3fc5576104b54cc4647097b09faef2e8$a92406428af4aaab1c8fcf124aea6574dce64b55203b889f9b971604ad30cfbeede8a0fcd271484da2603f0c3c60e6edb7e01898d89999d7afb61d66bc982ee3')
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO customers (id, name, email, national_id, phone) VALUES

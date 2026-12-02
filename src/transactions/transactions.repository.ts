@@ -38,6 +38,7 @@ export class TransactionsRepository {
           sourceAccountId: data.sourceAccountId,
           targetAccountId: data.targetAccountId,
           idempotencyKey: data.idempotencyKey,
+          performedBy: data.performedBy,
         },
       });
     } catch (error) {
@@ -76,7 +77,10 @@ export class TransactionsRepository {
     );
   }
 
-  /** Only a PENDING transaction can fail; if it already settled, this is a no-op. */
+  /**
+   * Only a PENDING transaction can fail; if it already settled, this is a no-op. The failed attempt
+   * keeps the performed_by written on insert (the update trigger forbids changing it).
+   */
   async markFailed(id: string, failureReason: string): Promise<void> {
     await this.prisma.transaction.updateMany({
       where: { id, status: TransactionStatus.PENDING },

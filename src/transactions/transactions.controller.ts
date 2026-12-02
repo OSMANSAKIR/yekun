@@ -21,6 +21,8 @@ import {
 } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import { Response } from 'express';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { AccessTokenPayload } from '../auth/jwt-auth.guard';
 import { ErrorResponseDto } from '../common/dto/error-response.dto';
 import { IdempotencyKey } from '../common/idempotency/idempotency-key.decorator';
 import { AccountOperationDto } from './dto/account-operation.dto';
@@ -71,12 +73,14 @@ export class TransactionsController {
   async deposit(
     @Body() dto: AccountOperationDto,
     @IdempotencyKey() idempotencyKey: string | undefined,
+    @CurrentUser() user: AccessTokenPayload,
     @Res({ passthrough: true }) response: Response,
   ): Promise<TransactionResponseDto> {
     const result = await this.transactionsService.deposit({
       accountId: dto.accountId,
       amount: new Prisma.Decimal(dto.amount),
       idempotencyKey,
+      performedBy: user.sub,
     });
     return this.respond(result, response);
   }
@@ -86,12 +90,14 @@ export class TransactionsController {
   async withdraw(
     @Body() dto: AccountOperationDto,
     @IdempotencyKey() idempotencyKey: string | undefined,
+    @CurrentUser() user: AccessTokenPayload,
     @Res({ passthrough: true }) response: Response,
   ): Promise<TransactionResponseDto> {
     const result = await this.transactionsService.withdraw({
       accountId: dto.accountId,
       amount: new Prisma.Decimal(dto.amount),
       idempotencyKey,
+      performedBy: user.sub,
     });
     return this.respond(result, response);
   }
@@ -101,6 +107,7 @@ export class TransactionsController {
   async transfer(
     @Body() dto: TransferDto,
     @IdempotencyKey() idempotencyKey: string | undefined,
+    @CurrentUser() user: AccessTokenPayload,
     @Res({ passthrough: true }) response: Response,
   ): Promise<TransactionResponseDto> {
     const result = await this.transactionsService.transfer({
@@ -108,6 +115,7 @@ export class TransactionsController {
       targetAccountId: dto.targetAccountId,
       amount: new Prisma.Decimal(dto.amount),
       idempotencyKey,
+      performedBy: user.sub,
     });
     return this.respond(result, response);
   }

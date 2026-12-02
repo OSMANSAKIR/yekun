@@ -3,6 +3,7 @@ import { apiRequest, toQuery } from './client';
 import type {
   Account,
   AccountReport,
+  AccountStatusChange,
   AccountStatus,
   Customer,
   DateRange,
@@ -62,6 +63,12 @@ export const useCustomerAccounts = (customerId: string) =>
 
 export const useAccount = (id: string) =>
   useQuery({ queryKey: ['account', id], queryFn: () => apiRequest<Account>(`/accounts/${id}`), enabled: id !== '' });
+
+export const useStatusHistory = (accountId: string) =>
+  useQuery({
+    queryKey: ['statusHistory', accountId],
+    queryFn: () => apiRequest<Page<AccountStatusChange>>(`/accounts/${accountId}/status-history${toQuery({ size: 10 })}`),
+  });
 
 export const useHistory = (accountId: string, filters: HistoryFilters) =>
   useQuery({
@@ -142,6 +149,7 @@ export function useChangeAccountStatus(accountId: string) {
     onSuccess: (account) => {
       queryClient.setQueryData(['account', accountId], account);
       void queryClient.invalidateQueries({ queryKey: ['customerAccounts', account.customerId] });
+      void queryClient.invalidateQueries({ queryKey: ['statusHistory', accountId] });
     },
   });
 }
