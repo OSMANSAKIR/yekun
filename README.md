@@ -105,7 +105,7 @@ THROTTLE_LIMIT=1000000 docker compose up -d
 node scripts/load-test.mjs              # TOTAL, CONCURRENCY, ACCOUNTS env ile ayarlanır
 ```
 
-## Web arayüzü (bonus)
+## Web arayüzü
 
 `frontend/`: React 19 + Vite + TypeScript + Tailwind + TanStack Query. Docker'da nginx ile servis edilir ve `/api`'yi backend'e
 proxy'ler (aynı origin: CORS gerekmez, backend adresi koda gömülmez).
